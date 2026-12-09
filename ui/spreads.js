@@ -1,17 +1,64 @@
 const SPREADS = {
   timeline: {
     label: "时间三牌", positions: ["过去", "现在", "未来"],
-    title: "选择三张属于你的宿命之牌", resultTitle: "过去，现在，未来的命运回声"
+    title: "选择三张属于你的宿命之牌", resultTitle: "过去，现在，未来的命运回声",
+    questions: [
+      "回看最近的一次转折，我可以从中带走什么？",
+      "这段关系里，我一直想说的那句话是什么？",
+      "面对眼前的变化，我可以从哪一步开始？",
+      "我曾经放下的哪个心愿，值得现在重新拾起？",
+      "什么习惯曾经帮过我，如今却让我停在原地？",
+      "我想走向的生活，和现在的选择有什么联系？",
+      "最近的工作中，有哪个机会被我忽略了？",
+      "下一次遇见相似的困境，我想怎样回应？"
+    ]
   },
   daily: {
     label: "每日一牌", positions: ["今日指引"],
-    title: "抽一张今日的指引之牌", resultTitle: "今日的指引"
+    title: "抽一张今日的指引之牌", resultTitle: "今日的指引",
+    questions: [
+      "今天我最想把精力留给哪件事？",
+      "今天有什么小事值得我放慢脚步？",
+      "今天我可以怎样让一个人感受到关心？",
+      "此刻我需要给自己留出怎样的空间？",
+      "今天我愿意尝试哪个小小的改变？",
+      "今天有哪份善意值得我回应？",
+      "如果今天只完成一件事，我想选什么？",
+      "今天我可以放下哪个对自己的苛求？"
+    ]
   },
   choice: {
     label: "两难抉择", positions: ["道路一", "道路二"],
-    title: "选择两张看见不同的路", resultTitle: "两条路的启示"
+    title: "选择两张看见不同的路", resultTitle: "两条路的启示",
+    questions: [
+      ["在熟悉的岗位继续深耕", "申请一个不同方向的岗位"],
+      ["主动开启一次坦诚的对话", "留些时间整理自己的感受"],
+      ["把这个想法独立做成小样", "找一位伙伴一起试做"],
+      ["把周末留给独处和休息", "和很久没见的朋友相聚"],
+      ["继续练习已经入门的技能", "试学一直好奇的新技能"],
+      ["沿用熟悉的创作方法", "尝试一次陌生的创作方式"],
+      ["今天先给出一个小方案", "多了解一天再提出建议"],
+      ["把手头的计划做得更完整", "用现有版本征求反馈"]
+    ]
   }
 };
+
+const questionBags = {};
+function nextQuestionPrompt(mode, current) {
+  const bag = questionBags[mode] ??= { remaining: [], last: null };
+  const isCurrent = prompt => Array.isArray(prompt)
+    ? prompt.every((value, i) => value === current[i]) : prompt === current;
+  // A reader can type the last undrawn suggestion themselves, completing the round.
+  if (bag.remaining.length === 1 && isCurrent(bag.remaining[0])) bag.remaining.length = 0;
+  if (!bag.remaining.length) bag.remaining = [...SPREADS[mode].questions];
+  const unseen = bag.remaining.filter(prompt => !isCurrent(prompt));
+  const candidates = unseen.filter(prompt => prompt !== bag.last);
+  const pool = candidates.length ? candidates : unseen;
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  bag.remaining.splice(bag.remaining.indexOf(picked), 1);
+  bag.last = picked;
+  return picked;
+}
 
 // Each entry pairs a traditional theme with one reflection a reader can act on.
 const MAJOR_THEMES = {

@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./ui/plate-size.css">
   <link rel="stylesheet" href="./ui/reading-ai.css">
   <link rel="stylesheet" href="./ui/orbit-motion.css">
+  <link rel="stylesheet" href="./ui/deck-dial.css">
 </head>
 <body>
   <main class="app cover-exact">
@@ -30,13 +31,16 @@
       </header>
 
       <form class="question-panel" id="questionForm" autocomplete="off">
-        <label class="spread-picker" for="spreadSelect">牌阵
+        <div class="spread-picker">
+          <label for="spreadSelect">牌阵</label>
           <select id="spreadSelect">
             <option value="timeline">时间三牌</option>
             <option value="daily">每日一牌</option>
             <option value="choice">两难抉择</option>
           </select>
-        </label>
+          <button class="question-shuffle" id="shuffleQuestion" type="button"><span aria-hidden="true">⟳</span>换个问题</button>
+          <span class="question-announcement" id="questionAnnouncement" role="status" aria-live="polite"></span>
+        </div>
         <div class="question-field">
           <label for="questionInput" id="questionLabel">你的问题</label>
           <div class="choice-inputs" id="choiceInputs" hidden>
@@ -97,6 +101,9 @@
         <button type="button" id="drawFocused">抽取此牌</button>
         <button type="button" data-step="1" aria-label="下一张牌" title="下一张（→）">›</button>
       </nav>
+      <div id="deckDial" class="deck-dial" role="group" aria-label="循环选牌轮" title="拖动或滚动选牌，点按中央小牌抽取">
+        <div class="dial-window"><div class="dial-track"></div></div>
+      </div>
       <section class="slots" id="slots" aria-label="牌阵位置"></section>
     </section>
 
@@ -162,6 +169,7 @@
   <script src="./ui/draw-motion.js"></script>
   <script src="./ui/orbit-motion.js"></script>
   <script src="./ui/reveal-motion.js"></script>
+  <script src="./ui/deck-dial.js"></script>
   <script src="./ui/table.js"></script>
   <script src="./ui/table-controls.js"></script>
   <script src="./ui/reading-tools.js"></script>

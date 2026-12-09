@@ -58,7 +58,7 @@ function releaseControl(button) {
   ], { id: "button-release", duration: 240, easing: "cubic-bezier(.2,.72,.3,1)" });
 }
 document.addEventListener("click", event => {
-  releaseControl(event.target.closest("button:not(.tarot-card, .art-preview)"));
+  releaseControl(event.target.closest("button:not(.tarot-card, .art-preview, .dial-card)"));
 });
 
 function drawFocusedCard() {

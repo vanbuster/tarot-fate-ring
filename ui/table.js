@@ -129,7 +129,6 @@ let dragStartX = 0;
 let dragStartY = 0;
 let pointerDownAt = 0;
 let lastDragAt = 0;
-let pointerTap = false;
 let rafId = 0;
 let previousFrameTime = 0;
 let ringElements = [];
@@ -298,6 +297,23 @@ function spreadQuestion() {
   return questionInput.value.trim();
 }
 
+const shuffleQuestion = document.getElementById("shuffleQuestion");
+const questionAnnouncement = document.getElementById("questionAnnouncement");
+shuffleQuestion.addEventListener("click", () => {
+  if (questionInput.readOnly || currentQuestion) return;
+  const choice = activeSpread === SPREADS.choice;
+  const current = choice ? optionInputs.map(input => input.value.trim()) : questionInput.value.trim();
+  const prompt = nextQuestionPrompt(spreadSelect.value, current);
+  if (choice) optionInputs.forEach((input, i) => { input.value = prompt[i]; });
+  else questionInput.value = prompt;
+  updateQuestionGate();
+  questionAnnouncement.textContent = spreadQuestion();
+  if (!reducedRingMotion.matches) shuffleQuestion.firstElementChild.animate(
+    [{ transform: "rotate(-160deg)" }, { transform: "rotate(0deg)" }],
+    { duration: 380, easing: "cubic-bezier(.2,.75,.25,1)" }
+  );
+});
+
 function configureSpread() {
   const previous = selectScreen.dataset.spread;
   if (previous && previous !== "choice" && !questionInput.readOnly) questionDrafts[previous] = questionInput.value;
@@ -309,6 +325,8 @@ function configureSpread() {
   const choice = activeSpread === SPREADS.choice;
   const daily = activeSpread === SPREADS.daily;
   const saved = daily ? readDailyCard(TAROT_DECK) : null;
+  shuffleQuestion.hidden = Boolean(saved);
+  questionAnnouncement.textContent = "";
   questionInput.readOnly = Boolean(saved);
   questionInput.value = saved ? saved.question || "今天有什么值得我留意？" : questionDrafts[spreadSelect.value] || "";
   document.getElementById("choiceInputs").hidden = !choice;
@@ -420,7 +438,9 @@ function updateRing(force = false) {
   orbitMotion.move(rotation);
   // The halo stays with the seat at the front. Button intent is kept separately
   // so another press can retarget, or confirm, before the printed card arrives.
-  const sector = Math.round(normalizeAngle(-rotation) / step) % count;
+  const position = -rotation / step;
+  const sector = ((Math.round(position) % count) + count) % count;
+  deckDial.render(position, sector, force);
   if (force || sector !== focusedIndex) {
     ringElements[focusedIndex]?.el.classList.remove("focused");
     if (!force) {
@@ -455,6 +475,7 @@ function updateRing(force = false) {
 }
 
 function stopRingMotion() {
+  deckDial.cancelWheel();
   finishButtonTurn();
   cancelAnimationFrame(rafId);
   rafId = 0;
@@ -547,7 +568,7 @@ function animate(now) {
   const frames = previousFrameTime ? Math.min((now - previousFrameTime) / (1000 / 60), 4) : 1;
   previousFrameTime = now;
   let moving = false;
-  if (!isDragging && !gestureSelectingEl) {
+  if (!isDragging && !gestureSelectingEl && !deckDial.wheeling) {
     if (reducedRingMotion.matches) {
       finishButtonTurn();
       rotation += shortestDelta(-getNearestSelectableIndex(stepAngle ?? rotation) * 360 / ringCards.length - rotation);
@@ -585,6 +606,7 @@ function animate(now) {
 }
 
 function turnToCard(index, trigger = null) {
+  deckDial.cancelWheel();
   cancelHold();
   cancelGestureHold();
   finishButtonTurn();
@@ -631,62 +653,79 @@ function tapCard(card) {
   else turnToCard(index);
 }
 
-ringStage.addEventListener("pointerdown", event => {
-  if (!event.isPrimary || event.button !== 0 || !currentQuestion || !ringCards.length) return;
-  stopRingMotion();
-  updateRing();
-  isDragging = true;
-  dragMoved = false;
-  dragStartX = lastX = event.clientX;
-  dragStartY = event.clientY;
-  pointerDownAt = performance.now();
-  lastDragAt = event.timeStamp;
-  pointerTap = false;
-  velocity = 0;
-  const card = event.target.closest(".tarot-card");
-  if (card) beginHold(card, Number(card.dataset.index));
-  (card || ringStage).setPointerCapture(event.pointerId);
-});
+// Both surfaces drive the same angle, release velocity and detent animation.
+function bindCardSurface(surface, selector, isDial = false) {
+  let pointerId = null;
+  let tappedIndex = null;
+  let pressedIndex = null;
+  let sensitivity = CONFIG.dragSensitivity;
 
-ringStage.addEventListener("pointermove", event => {
-  if (!isDragging || !event.isPrimary) return;
-  const delta = event.clientX - lastX;
-  if (!dragMoved && Math.hypot(event.clientX - dragStartX, event.clientY - dragStartY) > 4) {
-    dragMoved = true;
+  surface.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0 || isDragging || !currentQuestion ||
+        !ringCards.length || selected.length >= activeSpread.positions.length) return;
+    stopRingMotion();
+    cancelGestureHold();
+    updateRing();
+    isDragging = true;
+    dragMoved = false;
+    dragStartX = lastX = event.clientX;
+    dragStartY = event.clientY;
+    pointerDownAt = performance.now();
+    lastDragAt = event.timeStamp;
+    velocity = 0;
+    pointerId = event.pointerId;
+    tappedIndex = null;
+    const card = event.target.closest(selector);
+    pressedIndex = card ? Number(card.dataset.index) : null;
+    if (isDial) sensitivity = 360 / (ringCards.length * deckDial.pitch);
+    else if (card) beginHold(card, pressedIndex);
+    (card || surface).setPointerCapture(pointerId);
+  });
+
+  surface.addEventListener("pointermove", event => {
+    if (!isDragging || event.pointerId !== pointerId) return;
+    const delta = event.clientX - lastX;
+    if (!dragMoved && Math.hypot(event.clientX - dragStartX, event.clientY - dragStartY) > 4) {
+      dragMoved = true;
+      cancelHold();
+    }
+    const turn = delta * sensitivity;
+    const dt = Math.max(1, event.timeStamp - lastDragAt);
+    const rate = Math.max(-CONFIG.maxFlingSpeed, Math.min(CONFIG.maxFlingSpeed, turn * (1000 / 60) / dt));
+    if (turn && Math.sign(turn) !== Math.sign(velocity)) velocity = 0;
+    velocity += (rate - velocity) * (1 - Math.exp(-dt / 32));
+    if (turn) ringDirection = -Math.sign(turn);
+    rotation += turn;
+    lastDragAt = event.timeStamp;
+    lastX = event.clientX;
+    requestRingFrame();
+  });
+
+  function release(event) {
+    if (event.pointerId !== pointerId) return;
+    pointerId = null;
+    if (!isDragging) return;
+    isDragging = false;
     cancelHold();
+    const released = event.type === "pointerup";
+    if (released && !dragMoved && (isDial || performance.now() - pointerDownAt <= 220)) tappedIndex = pressedIndex;
+    const rest = Math.max(0, event.timeStamp - lastDragAt - 24);
+    velocity *= released && dragMoved ? Math.max(0, 1 - rest / 80) : 0;
+    startCoast();
+    requestRingFrame();
   }
-  const turn = delta * CONFIG.dragSensitivity;
-  const dt = Math.max(1, event.timeStamp - lastDragAt);
-  const rate = Math.max(-CONFIG.maxFlingSpeed, Math.min(CONFIG.maxFlingSpeed, turn * (1000 / 60) / dt));
-  // Keep a short, time-weighted history instead of treating the last event's
-  // distance as speed. Reversing the finger starts a new release direction.
-  if (turn && Math.sign(turn) !== Math.sign(velocity)) velocity = 0;
-  velocity += (rate - velocity) * (1 - Math.exp(-dt / 32));
-  if (turn) ringDirection = -Math.sign(turn);
-  rotation += turn;
-  lastDragAt = event.timeStamp;
-  lastX = event.clientX;
-  requestRingFrame();
-});
-
-function finishDrag(event) {
-  if (!isDragging || !event.isPrimary) return;
-  isDragging = false;
-  cancelHold();
-  pointerTap = event.type === "pointerup" && !dragMoved && performance.now() - pointerDownAt <= 220;
-  const rest = Math.max(0, event.timeStamp - lastDragAt - 24);
-  velocity *= event.type === "pointerup" && dragMoved ? Math.max(0, 1 - rest / 80) : 0;
-  startCoast();
-  requestRingFrame();
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) surface.addEventListener(type, release);
+  surface.addEventListener("click", event => {
+    const card = event.target.closest(selector);
+    const index = card && event.detail === 0 ? Number(card.dataset.index) : tappedIndex;
+    tappedIndex = null;
+    if (index === null || !card) return;
+    tapCard(ringElements[index]?.el);
+    if (isDial && surface.contains(document.activeElement)) deckDial.focusCenter();
+  });
 }
-
-ringStage.addEventListener("pointerup", finishDrag);
-ringStage.addEventListener("pointercancel", finishDrag);
-ringStage.addEventListener("lostpointercapture", finishDrag);
-ringStage.addEventListener("click", event => {
-  if (pointerTap || event.detail === 0) tapCard(event.target.closest(".tarot-card"));
-  pointerTap = false;
-});
+bindCardSurface(ringStage, ".tarot-card");
+bindCardSurface(deckDial.element, ".dial-card", true);
 
 function beginHold(el, index) {
   if (!currentQuestion) {
@@ -1006,6 +1045,7 @@ async function loadCurrentReading() {
 }
 
 async function showReading({ reveal = true, fromSlots = false } = {}) {
+  deckDial.cancelWheel();
   const origins = revealMotion.slotOrigins(slots, fromSlots);
   orbitMotion.stop();
   stopGestureMode();
@@ -1055,6 +1095,8 @@ function resetReading() {
   updateQuestionGate();
   renderSlots();
   stopRingMotion();
+  deckDial.reset();
+  isDragging = false;
   ring.replaceChildren();
   ringElements = [];
   ringCards = [];
@@ -1197,7 +1239,7 @@ function onGestureResults(results) {
   const closedPose = pinch || curledCount >= 3;
   drawGestureLandmarks(hand, closedPose);
 
-  if (gestureLastX !== null) {
+  if (gestureLastX !== null && !isDragging && !deckDial.wheeling) {
     const dx = palmX - gestureLastX;
     const dt = Math.max(now - gestureLastAt, 16);
     if (Math.abs(dx) > 0.004 && !closedPose) {
