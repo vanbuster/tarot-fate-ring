@@ -7,6 +7,16 @@ const orbitMotion = (() => {
   let width = 0, height = 0, frame = 0, angle = 0;
   let sound = null, soundOn = false, lastTick = 0, active = false;
   const trail = [];
+  let switchPhase = 1, switchDirection = 1, seatTop = 0, seatWidth = 120;
+  const seatBursts = [];
+  const star = new Path2D("M0 -1.8L.35 -.35 1.8 0 .35 .35 0 1.8 -.35 .35 -1.8 0 -.35 -.35Z");
+  const foil = new Path2D("M0 -1.7L.7 0 0 1.7 -.7 0Z");
+  // Reuse the engraved flecks. Stagger, travel and flutter stay stable on every frame.
+  const flecks = Array.from({ length: 44 }, (_, i) => ({
+    birth: i / 44 * .49, span: i === 43 ? 1 - i / 44 * .49 : .41 + ((i * 37) % 17) / 160,
+    along: .24 + ((i * 71) % 41) / 35, lift: .10 + ((i * 17) % 37) / 64,
+    grain: 1 + ((i * 11) % 13) / 5, scatter: (i * 29 % 41) / 41 - .5
+  }));
   const radians = Math.PI / 180;
   const streams = [
     { tint: "#edaf64", light: "#fff2c9", shadow: "#654338", offset: .23, weight: 1 },
@@ -19,11 +29,18 @@ const orbitMotion = (() => {
     const scale = Math.min(window.devicePixelRatio || 1, 1.5);
     canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
     ctx?.setTransform(scale, 0, 0, scale, 0, 0);
+    const card = document.querySelector(".tarot-card.focused")?.getBoundingClientRect();
+    seatTop = Math.max(8, Math.min(height - 6, card ? card.top - rect.top + 5 : height * .85));
+    seatWidth = card?.width || 120;
+    switchPhase = 1;
+    seatBursts.length = 0;
   }
   function clearTrail() {
     cancelAnimationFrame(frame);
     frame = 0;
     trail.length = 0;
+    switchPhase = 1;
+    seatBursts.length = 0;
     ctx?.clearRect(0, 0, width, height);
   }
   function point(phase, inset = 0) {
@@ -44,9 +61,59 @@ const orbitMotion = (() => {
     }
     ctx.fill();
   }
+  function switchProgress(progress, direction) {
+    if (!active || reduce.matches || document.hidden || !ctx) return;
+    switchPhase = progress;
+    switchDirection = Math.sign(direction) || 1;
+    if (progress === 0) seatBursts.length = 0;
+    if (!frame) frame = requestAnimationFrame(paint);
+  }
+  function crossSeat(direction) {
+    if (switchPhase < 1 || !active || reduce.matches || document.hidden || !ctx) return;
+    const now = performance.now(), last = seatBursts.at(-1);
+    if (last && last.direction !== direction) seatBursts.length = 0;
+    else if (last && now - last.start < 80) return;
+    if (seatBursts.length === 3) seatBursts.shift();
+    seatBursts.push({ start: now, direction });
+    if (!frame) frame = requestAnimationFrame(paint);
+  }
+  function paintFlecks(progress, direction, stride) {
+    const spread = stride === 1 ? seatWidth : seatWidth * .7;
+    for (let i = 0; i < flecks.length; i += stride) {
+      const f = flecks[i], age = (progress - f.birth) / f.span;
+      if (age <= 0 || age >= 1) continue;
+      const glide = age * (2 - age), arch = 4 * age * (1 - age);
+      const x = width * .5 + direction * spread * (.35 + f.scatter * .50 - f.along * glide);
+      const y = seatTop - spread * f.lift * arch + f.scatter * 12 + age * age * 6;
+      const size = f.grain * Math.min(1.25, spread / 110);
+      const shape = i % 7 === 0 ? star : foil;
+      ctx.save();
+      ctx.translate(x, y);
+      const alpha = Math.min(1, age * 15) * (1 - age * age);
+      if (shape === star) {
+        // The glint's wake follows the tangent of this fleck's own curved flight.
+        ctx.globalAlpha = alpha * .45; ctx.strokeStyle = "#fff0cb"; ctx.lineWidth = .9;
+        ctx.beginPath(); ctx.moveTo(direction * spread * f.along * (1 - age) * .1,
+          spread * f.lift * (1 - 2 * age) * .20); ctx.lineTo(0, 0); ctx.stroke();
+      }
+      ctx.rotate(direction * (f.scatter + glide * (shape === star ? .45 : 3)));
+      ctx.scale(size, size);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = i % 3 === 1 ? "#ccb4f2" : "#ffdf9a";
+      ctx.strokeStyle = i % 3 === 1 ? "#78567d" : "#976b42";
+      ctx.lineWidth = .8 / size;
+      ctx.stroke(shape); ctx.fill(shape);
+      if (shape === star) {
+        ctx.fillStyle = "#fffbec";
+        ctx.fillRect(-.28, -.28, .56, .56);
+      }
+      ctx.restore();
+    }
+  }
   function paint(now) {
     frame = 0;
-    if (!active || reduce.matches || document.hidden || !ctx) return;
+    if (!active || !ctx) return;
+    if (reduce.matches || document.hidden) { clearTrail(); return; }
     const last = trail.at(-1);
     if (last && Math.abs(angle - last.angle) > .01) {
       const rate = Math.abs(angle - last.angle) / Math.max(8, now - last.at);
@@ -104,7 +171,10 @@ const orbitMotion = (() => {
       }
     }
     ctx.globalAlpha = 1;
-    if (visible) frame = requestAnimationFrame(paint);
+    if (switchPhase < 1) paintFlecks(switchPhase, switchDirection, 1);
+    while (seatBursts.length && now - seatBursts[0].start >= 470) seatBursts.shift();
+    for (const burst of seatBursts) paintFlecks((now - burst.start) / 470, burst.direction, 4);
+    if (visible || seatBursts.length) frame = requestAnimationFrame(paint);
     else trail.length = 0;
   }
   function tone(frequency,duration,level,delay=0) {
@@ -155,5 +225,5 @@ const orbitMotion = (() => {
     if (reduce.matches) clearTrail();
     else if (active) resize();
   });
-  return {begin,move,tick,stop,draw};
+  return {begin,move,tick,stop,draw,switchProgress,crossSeat};
 })();

@@ -1,12 +1,12 @@
 const CONFIG = {
+  switchMs: 1280,
   cardCount: 28,
   radius: 580,
   tiltX: -17,
   dragSensitivity: 0.22,
   gestureSensitivity: 265,
-  // Degrees per nominal 60 Hz frame, and degrees lost per frame during a coast.
+  // Drag and gesture velocity use degrees per nominal 60 Hz frame.
   maxFlingSpeed: 12,
-  coastFriction: 0.095,
   holdMs: 1400
 };
 
@@ -117,7 +117,9 @@ const RECENT_QUESTIONS_KEY = "fateRingRecentQuestions";
 let recentQuestions = loadRecentQuestions();
 let rotation = 0;
 let velocity = 0;
+let coast = null;
 let stepAngle = null;
+let buttonTurn = null;
 let ringDirection = 1;
 const reducedRingMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let focusedIndex = 0;
@@ -424,6 +426,7 @@ function updateRing(force = false) {
     if (!force) {
       orbitMotion.tick();
       ringHaptics.tick();
+      orbitMotion.crossSeat(ringDirection);
     }
     focusedIndex = sector;
     const nextCard = ringElements[sector].el;
@@ -452,10 +455,81 @@ function updateRing(force = false) {
 }
 
 function stopRingMotion() {
+  finishButtonTurn();
   cancelAnimationFrame(rafId);
   rafId = 0;
   previousFrameTime = 0;
   stepAngle = null;
+  coast = null;
+}
+
+function finishButtonTurn() {
+  if (!buttonTurn) return;
+  const { trigger, direction, prints, onSettled } = buttonTurn;
+  buttonTurn = null;
+  orbitMotion.switchProgress(1, direction);
+  trigger?.classList.remove("switching");
+  trigger?.style.removeProperty("--turn-progress");
+  for (const print of prints) {
+    print.classList.remove("switch-print");
+    print.style.removeProperty("--switch-ink");
+  }
+  if (onSettled) queueMicrotask(onSettled);
+}
+
+function advanceButtonTurn(now) {
+  const { from, delta, initialRate, started, direction, trigger, prints } = buttonTurn;
+  const elapsed = Math.max(0, now - started);
+  const p = Math.min(1, elapsed / CONFIG.switchMs);
+  // Smoothstep moves the new target. The short tangent preserves the speed
+  // of an interrupted turn without letting a two-revolution fling overshoot it.
+  const rest = 1 - p;
+  const tangent = initialRate * Math.exp(-elapsed / 70);
+  rotation = from + delta * p * p * (3 - 2 * p) + tangent * elapsed * rest * rest;
+  velocity = (delta * 6 * p * rest / CONFIG.switchMs +
+    tangent * ((1 - elapsed / 70) * rest * rest - 2 * elapsed * rest / CONFIG.switchMs)) * (1000 / 60);
+  if (p === 1) {
+    rotation = stepAngle;
+    velocity = 0;
+    stepAngle = null;
+    finishButtonTurn();
+    return false;
+  }
+  orbitMotion.switchProgress(p, direction);
+  trigger?.style.setProperty("--turn-progress", p.toFixed(4));
+  prints.forEach((el, i) => el.style.setProperty("--switch-ink", (i ? p : 1-p).toFixed(4)));
+  return true;
+}
+
+function startCoast() {
+  coast = null;
+  const speed = Math.abs(velocity) * 60;
+  if (speed <= 8 || reducedRingMotion.matches || document.hidden) return;
+  // Below a deliberate sweep, allow fine adjustment. The slow band is 60°
+  // and a full flick is two revolutions; intermediate speeds blend smoothly.
+  const blend = (low, high) => {
+    const t = Math.max(0, Math.min(1, (speed - low) / (high - low)));
+    return t * t * (3 - 2 * t);
+  };
+  const distance = 60 * blend(8, 46) + 660 * blend(62, 285);
+  const cruise = Math.min(speed, 300);
+  coast = {
+    from: rotation, distance: Math.sign(velocity) * distance, speed: velocity,
+    started: performance.now(), duration: 2000 * distance / cruise, taper: speed / cruise
+  };
+}
+
+function advanceCoast(now) {
+  const t = Math.max(0, Math.min(1, (now - coast.started) / coast.duration));
+  // Integral of a half-cosine velocity profile. Match release velocity at
+  // the start, reach exactly the requested angle at rest, at any refresh rate.
+  // A very fast flick keeps its release speed but gives the two-turn coast
+  // time to breathe by shedding more of that speed early on.
+  const progress = 1 - (1 - t) ** coast.taper;
+  const phase = Math.PI * progress;
+  rotation = coast.from + coast.distance * (progress + Math.sin(phase) / Math.PI);
+  velocity = coast.speed * (1 + Math.cos(phase)) / 2 * (1 - t) ** (coast.taper - 1);
+  if (t === 1) coast = null;
 }
 
 function requestRingFrame() {
@@ -475,17 +549,15 @@ function animate(now) {
   let moving = false;
   if (!isDragging && !gestureSelectingEl) {
     if (reducedRingMotion.matches) {
+      finishButtonTurn();
       rotation += shortestDelta(-getNearestSelectableIndex(stepAngle ?? rotation) * 360 / ringCards.length - rotation);
       stepAngle = null;
+      coast = null;
       velocity = 0;
-    } else if (stepAngle === null && Math.abs(velocity) > 0.08) {
-      // Constant angular friction makes release distance proportional to speed
-      // squared. Integration uses elapsed time, independent of display Hz.
-      const speed = Math.abs(velocity);
-      const elapsed = Math.min(frames, speed / CONFIG.coastFriction);
-      const nextSpeed = Math.max(0, speed - CONFIG.coastFriction * elapsed);
-      rotation += Math.sign(velocity) * (speed + nextSpeed) * elapsed / 2;
-      velocity = Math.sign(velocity) * nextSpeed;
+    } else if (buttonTurn) {
+      moving = advanceButtonTurn(now);
+    } else if (coast) {
+      advanceCoast(now);
       moving = true;
     } else {
       if (stepAngle === null) {
@@ -512,9 +584,11 @@ function animate(now) {
   else previousFrameTime = 0;
 }
 
-function turnToCard(index) {
+function turnToCard(index, trigger = null) {
   cancelHold();
   cancelGestureHold();
+  finishButtonTurn();
+  coast = null;
   const from = stepAngle ?? rotation;
   const turn = shortestDelta(-index * 360 / ringCards.length - from);
   if (turn) ringDirection = -Math.sign(turn);
@@ -523,18 +597,29 @@ function turnToCard(index) {
     rotation = stepAngle;
     velocity = 0;
     stopRingMotion();
+  } else {
+    const prints = index === focusedIndex ? [] : [ringElements[focusedIndex].el, ringElements[index].el];
+    buttonTurn = { from: rotation, delta: stepAngle - rotation, initialRate: velocity * .06,
+      started: performance.now(), direction: ringDirection, trigger, prints };
+    prints.forEach((el, i) => {
+      el.style.setProperty("--switch-ink", String(1-i));
+      el.classList.add("switch-print");
+    });
+    trigger?.style.setProperty("--turn-progress", "0");
+    trigger?.classList.add("switching");
+    orbitMotion.switchProgress(0, ringDirection);
   }
   updateRing();
   if (stepAngle !== null) requestRingFrame();
 }
 
-function focusAdjacentCard(direction, fromIndex = getRingSelectionIndex()) {
+function focusAdjacentCard(direction, fromIndex = getRingSelectionIndex(), trigger = null) {
   if (!ringCards.length || !currentQuestion || !direction) return;
   const count = ringCards.length;
   for (let offset = 1; offset <= count; offset++) {
     const next = (fromIndex + Math.sign(direction) * offset + count) % count;
     if (ringElements[next].el.classList.contains("selected")) continue;
-    turnToCard(next);
+    turnToCard(next, trigger);
     return;
   }
 }
@@ -591,6 +676,7 @@ function finishDrag(event) {
   pointerTap = event.type === "pointerup" && !dragMoved && performance.now() - pointerDownAt <= 220;
   const rest = Math.max(0, event.timeStamp - lastDragAt - 24);
   velocity *= event.type === "pointerup" && dragMoved ? Math.max(0, 1 - rest / 80) : 0;
+  startCoast();
   requestRingFrame();
 }
 
@@ -642,7 +728,7 @@ function chooseCard(index, el) {
   const direction = ringDirection;
   const source = el.getBoundingClientRect();
   el.classList.add("selected");
-  focusAdjacentCard(direction, index);
+  focusAdjacentCard(direction, index, drawButton);
   const slotIndex = selected.length - 1;
   slots.children[slotIndex].replaceWith(renderSlot(activeSpread.positions[slotIndex], slotIndex));
   const thumb = slots.children[slotIndex].querySelector(".slot-thumb");
@@ -650,8 +736,13 @@ function chooseCard(index, el) {
   if (selected.length === activeSpread.positions.length) {
     if (activeSpread === SPREADS.daily) storeDailyCard(card, currentQuestion);
     const session = readingSession;
-    drawMotion.afterLanding(() => {
+    const openResult = () => {
       if (session === readingSession) showReading({ fromSlots: true });
+    };
+    drawMotion.afterLanding(() => {
+      if (session !== readingSession) return;
+      if (buttonTurn) buttonTurn.onSettled = openResult;
+      else openResult();
     });
   }
 }
@@ -1063,7 +1154,7 @@ function handleGestureSelect(now) {
     return;
   }
   if (now < gestureCooldownUntil || selected.length >= activeSpread.positions.length) return;
-  if (stepAngle !== null) {
+  if (stepAngle !== null || coast) {
     stopRingMotion();
     updateRing();
   }
@@ -1110,11 +1201,13 @@ function onGestureResults(results) {
     const dx = palmX - gestureLastX;
     const dt = Math.max(now - gestureLastAt, 16);
     if (Math.abs(dx) > 0.004 && !closedPose) {
+      finishButtonTurn();
       stepAngle = null;
       const delta = -dx * CONFIG.gestureSensitivity;
       rotation += delta;
       ringDirection = -Math.sign(delta);
       velocity = Math.max(-CONFIG.maxFlingSpeed, Math.min(CONFIG.maxFlingSpeed, (delta * (1000 / 60)) / dt));
+      startCoast();
       requestRingFrame();
       cancelGestureHold();
       setGestureStatus("滑动中", true);
@@ -1263,6 +1356,12 @@ gestureToggle.addEventListener("click", () => {
 });
 window.addEventListener("pagehide", () => stopGestureMode());
 document.addEventListener("visibilitychange", () => {
+  if (document.hidden && ringCards.length && (buttonTurn || coast || rafId)) {
+    rotation += shortestDelta(-getRingSelectionIndex() * 360 / ringCards.length - rotation);
+    stopRingMotion();
+    velocity = 0;
+    updateRing();
+  }
   if (document.hidden && gestureSession) stopGestureMode();
 });
 spreadSelect.addEventListener("change", configureSpread);

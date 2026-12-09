@@ -83,3 +83,8 @@
     linear-gradient(180deg,transparent 11%,rgba(51,39,66,.18) 32%,rgba(44,33,65,.49) 68%,rgba(62,43,70,.25));
 }
 .question-started .tarot-card.focused .card-back { box-shadow:0 8px 20px #30203465,inset 0 0 0 2px #ffe7ab; }
+.select-screen.cover-exact .tarot-card.switch-print::before {
+  border-color: #efcc8f;
+  box-shadow: 0 0 0 2px #40354e36, 0 3px 18px #f1d3ac70;
+  opacity: var(--switch-ink);
+}

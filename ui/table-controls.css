@@ -26,6 +26,20 @@
   background: linear-gradient(135deg, #ecd2c9, #d9b1a6);
 }
 .draw-controls button:focus-visible { outline: 2px solid #735055; outline-offset: 2px; }
+.draw-controls button { position: relative; }
+.draw-controls .switching::before {
+  content: "";
+  position: absolute;
+  inset: auto 22% 3px;
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #92708f, #b88353 65%, #efd59d);
+  opacity: clamp(0, calc(5 - 5 * var(--turn-progress, 0)), 1);
+  transform: scaleX(var(--turn-progress, 0));
+  transform-origin: left center;
+}
+.draw-controls [data-step="-1"].switching::before { transform-origin: right center; }
 @media (max-width: 680px) {
   .select-screen.cover-exact.active { min-height: max(680px, 100svh); }
   .select-screen.cover-exact .topbar { inset: 12px 14px auto; display: flex; }

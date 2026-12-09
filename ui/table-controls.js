@@ -74,7 +74,7 @@ drawControls.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button || !currentQuestion || selected.length >= slots.childElementCount) return;
   if (button === drawButton) drawFocusedCard();
-  else focusAdjacentCard(Number(button.dataset.step));
+  else focusAdjacentCard(Number(button.dataset.step), getRingSelectionIndex(), button);
 });
 
 document.addEventListener("keydown", event => {
