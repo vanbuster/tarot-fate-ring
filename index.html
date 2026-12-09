@@ -4,17 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>THE FATE RING | 塔罗牌3D命运之轮</title>
-  <link rel="stylesheet" href="./ui/table.css">
-  <link rel="stylesheet" href="./ui/table-controls.css">
-  <link rel="stylesheet" href="./ui/spreads.css">
-  <link rel="stylesheet" href="./ui/ring-light.css">
-  <link rel="stylesheet" href="./ui/draw-motion.css">
-  <link rel="stylesheet" href="./ui/reading-tools.css">
-  <link rel="stylesheet" href="./ui/reveal-motion.css">
-  <link rel="stylesheet" href="./ui/plate-size.css">
-  <link rel="stylesheet" href="./ui/reading-ai.css">
-  <link rel="stylesheet" href="./ui/orbit-motion.css">
-  <link rel="stylesheet" href="./ui/deck-dial.css">
+  <link rel="stylesheet" href="./ui/table.1da138dfee09c2ca.css">
+  <link rel="stylesheet" href="./ui/table-controls.7d197daf3b94d125.css">
+  <link rel="stylesheet" href="./ui/spreads.add2e0671c960d24.css">
+  <link rel="stylesheet" href="./ui/ring-light.6642e7eafc1a84ff.css">
+  <link rel="stylesheet" href="./ui/draw-motion.c22e32450390401d.css">
+  <link rel="stylesheet" href="./ui/reading-tools.cd381999bb906638.css">
+  <link rel="stylesheet" href="./ui/reveal-motion.19672cf4c2c6717a.css">
+  <link rel="stylesheet" href="./ui/plate-size.efec2f6121712841.css">
+  <link rel="stylesheet" href="./ui/reading-ai.05f3402343b36e1f.css">
+  <link rel="stylesheet" href="./ui/orbit-motion.d5e4520d7d9094f4.css">
+  <link rel="stylesheet" href="./ui/deck-dial.1743386e708ede99.css">
 </head>
 <body>
   <main class="app cover-exact">
@@ -64,7 +64,11 @@
         <button type="button" id="orbitAudio" aria-label="牌桌音效" aria-pressed="false">音效 · 关</button>
         <button type="button" id="orbitHaptics" aria-label="牌桌震动" aria-pressed="false" hidden>震动 · 关</button>
       </div>
-      <section class="question-summary" id="questionSummary" aria-live="polite"></section>
+      <section class="question-summary" id="questionSummary" aria-label="本次问题">
+        <span class="question-label" id="tableQuestionDomain"></span>
+        <span id="tableQuestionText" aria-live="polite"></span>
+        <button id="editCurrentQuestion" type="button" aria-haspopup="dialog" aria-controls="questionEditor">修改问题</button>
+      </section>
 
       <svg class="fate-flow" viewBox="0 0 1000 520" preserveAspectRatio="none" aria-hidden="true">
         <ellipse class="flow-orbit" cx="500" cy="332" rx="410" ry="124" />
@@ -118,10 +122,10 @@
         </div>
       </header>
 
+      <section class="reading-grid" id="readingCards" aria-label="抽出的牌阵"></section>
       <section class="reading-question" id="readingQuestion"></section>
-      <section class="reading-grid" id="readingCards"></section>
-      <section class="interpretations" id="readingBlocks"></section>
       <section class="summary-block" id="summaryBlock"></section>
+      <section class="interpretations" id="readingBlocks"></section>
       <section class="followup-panel">
         <h2>继续追问</h2>
         <div class="ai-prompts" id="aiPrompts"></div>
@@ -132,9 +136,10 @@
             <input class="followup-input" id="followUpInput" type="text" maxlength="140" autocomplete="off" name="fate-ring-followup-question" list="recentQuestionOptions" placeholder="例如：我下一步具体该怎么做？" />
             <datalist id="recentQuestionOptions"></datalist>
           </div>
-          <button class="clear-history-btn" id="clearHistoryBtn" type="button">清除历史</button>
-          <button class="primary-btn" type="submit">追问</button>
+          <button class="clear-history-btn" id="clearHistoryBtn" type="button">清除输入建议</button>
+          <button class="primary-btn" type="submit" disabled>追问</button>
         </form>
+        <p id="followUpStatus" class="form-status" role="status"></p>
       </section>
       <div class="reading-actions">
         <button type="button" class="clear-history-btn" data-ai-settings>AI 解牌设置</button>
@@ -143,9 +148,25 @@
         <button class="primary-btn" id="resetBtn" type="button">重新占卜</button>
       </div>
     </section>
+    <p id="fullscreenStatus" role="status"></p>
   </main>
+  <dialog class="reading-dialog" id="questionEditor" aria-labelledby="editQuestionTitle">
+    <header><h2 id="editQuestionTitle">修改本次问题</h2><button type="button" id="cancelQuestionEdit">取消</button></header>
+    <form id="editQuestionForm" autocomplete="off">
+      <label id="editSingleField" for="editQuestionText">你的问题
+        <textarea id="editQuestionText" maxlength="160" rows="4" spellcheck="false"></textarea>
+      </label>
+      <div id="editChoiceFields" hidden>
+        <label>道路一<input type="text" maxlength="64" name="roadOne"></label>
+        <label>道路二<input type="text" maxlength="64" name="roadTwo"></label>
+      </div>
+      <p id="questionEditStatus" role="status"></p>
+      <button id="saveQuestionEdit" class="tool-primary" type="submit">保存问题</button>
+    </form>
+  </dialog>
+
   <dialog class="reading-dialog" id="readingToolsDialog" aria-labelledby="readingToolsTitle">
-    <header><h2 id="readingToolsTitle"></h2><button type="button" id="closeReadingTools" aria-label="关闭">关闭</button></header>
+    <header><h2 id="readingToolsTitle" tabindex="-1"></h2><button type="button" id="closeReadingTools" aria-label="关闭">关闭</button></header>
     <div id="readingToolsContent"></div>
   </dialog>
 
@@ -164,14 +185,14 @@
       </div>
     </form>
   </dialog>
-  <script src="./ui/spreads.js"></script>
-  <script src="./ui/reading-ai.js"></script>
-  <script src="./ui/draw-motion.js"></script>
-  <script src="./ui/orbit-motion.js"></script>
-  <script src="./ui/reveal-motion.js"></script>
-  <script src="./ui/deck-dial.js"></script>
-  <script src="./ui/table.js"></script>
-  <script src="./ui/table-controls.js"></script>
-  <script src="./ui/reading-tools.js"></script>
+  <script src="./ui/spreads.ff1adbd2ee66ef30.js"></script>
+  <script src="./ui/reading-ai.ccac0346b6d027dc.js"></script>
+  <script src="./ui/draw-motion.30ec5d6cc9a6e257.js"></script>
+  <script src="./ui/orbit-motion.bcdb43f02484c62b.js"></script>
+  <script src="./ui/reveal-motion.44e1a3b5a56df378.js"></script>
+  <script src="./ui/deck-dial.fa2f7a9d07a9a76d.js"></script>
+  <script src="./ui/table.472fb3651d9a128c.js"></script>
+  <script src="./ui/table-controls.3c1577af4d8c0f15.js"></script>
+  <script src="./ui/reading-tools.b887072e85dd77f3.js"></script>
 </body>
 </html>

@@ -1,0 +1,147 @@
+.draw-controls {
+  display: none;
+  position: absolute;
+  top: 70%;
+  left: 50%;
+  z-index: 34;
+  transform: translateX(-50%);
+  align-items: center;
+  gap: 6px;
+}
+.question-started .draw-controls { display: flex; }
+.draw-controls button {
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 42px;
+  padding: 6px 14px;
+  border: 1px solid #c9b4ad;
+  border-radius: 24px;
+  background: rgba(255, 250, 244, 0.94);
+  color: #61484a;
+  box-shadow: 0 4px 14px rgba(113, 80, 80, 0.12);
+  font: inherit;
+  white-space: nowrap;
+}
+.draw-controls #drawFocused {
+  background: linear-gradient(135deg, #ecd2c9, #d9b1a6);
+}
+#fullscreenStatus:not(:empty) {
+  position: fixed; top: 1rem; left: 50%; transform: translateX(-50%); z-index: 90;
+  max-width: 85vw; width: max-content; margin: 0; padding: .55rem .9rem;
+  color: #f9ecd7; background: #433847; border-radius: .5rem; font-size: .875rem;
+  pointer-events: none;
+}
+#fullscreenStatus:empty, .app button.icon-btn[hidden] { display: none; }
+.draw-controls button:focus-visible { outline: 2px solid #735055; outline-offset: 2px; }
+.draw-controls button { position: relative; }
+.draw-controls .switching::before {
+  content: "";
+  position: absolute;
+  inset: auto 22% 3px;
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #92708f, #b88353 65%, #efd59d);
+  opacity: clamp(0, calc(5 - 5 * var(--turn-progress, 0)), 1);
+  transform: scaleX(var(--turn-progress, 0));
+  transform-origin: left center;
+}
+.draw-controls [data-step="-1"].switching::before { transform-origin: right center; }
+@media (max-width: 680px) {
+  .select-screen.cover-exact.active { min-height: max(680px, 100svh); }
+  .select-screen.cover-exact .topbar { inset: 12px 14px auto; display: flex; }
+  .select-screen.cover-exact .topbar .toolbar { top: 0; }
+  .select-screen.cover-exact .question-panel {
+    top: 14%; left: 4%; width: 92%; padding: 12px; gap: 8px;
+    grid-template-columns: minmax(0, 1fr); border-radius: 16px;
+  }
+  .select-screen.cover-exact .question-panel .primary-btn { min-height: 42px; }
+  .select-screen.cover-exact .question-summary { left: 5%; top: 16%; width: 90%; }
+  .select-screen.cover-exact .slots {
+    left: 3%; width: 94%; bottom: 5%; gap: 5px;
+    grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  }
+  .select-screen.cover-exact .slot {
+    grid-template-columns: minmax(0,1fr); justify-items: center; align-content: start;
+    min-height: 94px; gap: 3px; padding: 8px 4px; text-align: center;
+  }
+  .select-screen.cover-exact .slot-thumb { width: 26px; height: 35px; }
+  .select-screen.cover-exact .slot-role { font-size: 14px; }
+  .select-screen.cover-exact .slot-name { font-size: 11px; }
+  .select-screen.cover-exact .ring-stage { left: 3%; width: 94%; }
+  .draw-controls { top: 64%; }
+  .reading-screen { padding: 24px 14px; }
+  .reading-header { display: flex; align-items: flex-start; }
+  .reading-screen h1 { font-size: clamp(26px, 7vw, 38px); }
+}
+/* The desktop cover has its original three-card title painted into the artwork. */
+@media (min-width: 681px) {
+  .select-screen.cover-exact:is([data-spread="daily"],[data-spread="choice"]) .topbar::before {
+    content: ""; position: absolute; left: -4vw; top: -6vh; width: min(65vw, 1200px);
+    height: 18vh; z-index: -1; background: linear-gradient(100deg,#f4f0e9 81%,transparent);
+  }
+  .select-screen.cover-exact:is([data-spread="daily"],[data-spread="choice"]) .topbar :is(h1,.title-kicker) {
+    opacity: 1; color: #433535; text-shadow: none;
+  }
+  .select-screen.cover-exact:is([data-spread="daily"],[data-spread="choice"]) .topbar h1 {
+    font: 500 clamp(27px,3.6vw,68px)/1.2 Georgia,"Songti SC","STSong",serif;
+  }
+}
+@media (min-width: 861px) and (max-aspect-ratio: 17/10) {
+  .select-screen.cover-exact[data-spread="timeline"] { background-position: left center; }
+}
+@media (max-width: 860px) {
+  .select-screen.cover-exact::before {
+    content: ""; position: absolute; inset: 0 0 auto; height: 16%; z-index: 25;
+    pointer-events: none; background: linear-gradient(#f4f0e9 75%,rgba(244,240,233,0));
+  }
+  .select-screen.cover-exact .topbar .title-kicker {
+    display: block; opacity: 1; color: #574547; font-size: 11px; margin: 0;
+  }
+  .select-screen.cover-exact .topbar h1 {
+    display: block; opacity: 1; color: #514043; text-shadow: none;
+    font: 500 clamp(19px,4.7vw,31px)/1.28 Georgia,"Songti SC","STSong",serif;
+    max-width: 57vw; margin: 5px 0 0;
+  }
+}
+.select-screen.cover-exact .toolbar #fullscreenBtn {
+  color: #674e51; background: rgba(251,247,241,.9); border: 1px solid rgba(163,137,132,.48);
+}
+
+/* The print and the 3D ring have their own physical motion. */
+:is(.app, .reading-dialog) button:focus-visible {
+  outline: 2px solid #78522d;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff0cd;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.app, .reading-dialog) button:not(.tarot-card, .art-preview) {
+    transition: transform 170ms cubic-bezier(.2,.75,.25,1), border-color 160ms;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.app, .reading-dialog) button:not(.tarot-card, .art-preview, :disabled):hover {
+      transform: translateY(-2px);
+    }
+  }
+  :is(.app, .reading-dialog) button:not(.tarot-card, .art-preview, :disabled):active {
+    transform: translateY(1px) scale(.96);
+    transition-duration: 0s;
+  }
+  #drawFocused { position: relative; overflow: hidden; }
+  #drawFocused::after {
+    content: "";
+    position: absolute;
+    inset: -40% -12%;
+    pointer-events: none;
+    background: linear-gradient(108deg, transparent 36%, #fff5d771 48%, #fffdf2a6 50%, transparent 61%);
+    transform: translateX(100%);
+    transition: transform 360ms cubic-bezier(.18,.7,.27,1);
+  }
+  #drawFocused:active::after { transform: translateX(-100%); transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.app .screen, .reading-dialog) button:not(.tarot-card, .art-preview):is(:hover, :active) {
+    transform: none;
+    transition: none;
+  }
+}

@@ -1,0 +1,146 @@
+.select-screen.cover-exact .spread-picker {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  grid-column: 1 / -1;
+  padding-inline-start: .8rem;
+  color: #674d50;
+  font-size: .84rem;
+}
+.spread-picker select, .choice-inputs input {
+  font: inherit;
+  color: #61484a;
+  background: #fffbf6;
+  border: 1px solid #cdb7af;
+  border-radius: .65rem;
+}
+.spread-picker select { min-height: 32px; padding: .25rem .55rem; }
+.question-shuffle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .36rem;
+  margin-inline-start: auto;
+  padding: .35rem .9rem;
+  min-height: 36px;
+  border: 1px solid #c8a889;
+  border-radius: 999px;
+  color: #62484a;
+  background: linear-gradient(115deg, #fff7e8, #f4e4dc 70%, #f8eddf);
+  box-shadow: inset 0 1px 0 #fffcf7;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.question-shuffle span { display: inline-block; color: #855f43; font: 1.2rem/1 sans-serif; }
+.question-shuffle:focus-visible { outline: 2px solid #815b65; outline-offset: 2px; }
+.question-shuffle:active { background: #efdbcd; }
+.question-shuffle[hidden] { display: none; }
+.question-announcement { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+@media (hover: hover) { .question-shuffle:hover { border-color: #a27a55; } }
+@media (max-width: 680px) { .question-shuffle { min-height: 44px; } }
+.select-screen.cover-exact .question-field > [hidden] { display: none; }
+.choice-inputs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .6rem;
+  padding: .4rem .5rem;
+}
+.select-screen.cover-exact .choice-inputs label { padding: 0; }
+.choice-inputs input {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-top: .25rem;
+  padding: .4rem .6rem;
+  font-size: 1rem;
+}
+#readingScreen[data-spread="daily"] .reading-grid,
+#readingScreen[data-spread="daily"] .interpretations { grid-template-columns: 1fr; }
+@media (min-width: 861px) {
+  #readingScreen[data-spread="choice"] .reading-grid,
+  #readingScreen[data-spread="choice"] .interpretations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.select-screen.cover-exact .slots { justify-content: center; }
+.select-screen.cover-exact[data-spread="daily"] .slots { grid-template-columns: minmax(130px, 35%); }
+.select-screen.cover-exact[data-spread="choice"] .slots { grid-template-columns: repeat(2, minmax(110px, 38%)); }
+
+.select-screen.cover-exact.question-started #questionSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 3px 2px 12px;
+}
+#questionSummary .question-label { flex: none; margin: 0; color: #80602e; }
+#tableQuestionText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+#editCurrentQuestion {
+  flex: none;
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid #ccb79b;
+  border-radius: 999px;
+  background: #fcf5e9;
+  color: #66462c;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#questionEditor [hidden], #questionEditStatus:empty { display: none; }
+#editQuestionForm label { display: grid; gap: 5px; color: #655052; }
+#editQuestionForm :is(input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border: 1px solid #c6b3a4;
+  border-radius: 8px;
+  background: #fffcf8;
+  color: #48383b;
+  font: inherit;
+  line-height: 1.5;
+}
+#editQuestionForm textarea { resize: vertical; }
+#questionEditStatus { color: #86443f; }
+#saveQuestionEdit { min-height: 44px; }
+@media (pointer: coarse), (max-width: 680px) {
+  #editCurrentQuestion { min-height: 40px; }
+  .question-panel .reading-tools-links { gap: 10px; }
+  .question-panel .reading-tools-links button { min-height: 44px; padding-inline: 3px; }
+}
+
+.select-screen.cover-exact #questionHint {
+  color: #685155;
+  font-size: clamp(12px, .78vw, 14px);
+  line-height: 1.45;
+}
+.select-screen.cover-exact .slot.empty .slot-name {
+  color: #5c454b;
+  font-size: clamp(12px, .78vw, 15px);
+}
+@media (max-width: 680px) {
+  .select-screen.cover-exact .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 8px;
+  }
+  .select-screen.cover-exact .topbar .toolbar { position: static; }
+}
+@media (max-width: 680px) and (orientation: portrait) {
+  #tableQuestionText {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+    line-height: 1.35;
+  }
+}
