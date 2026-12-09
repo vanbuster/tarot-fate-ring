@@ -1,0 +1,121 @@
+(() => {
+  const dialog = document.querySelector("#readingToolsDialog");
+  const content = document.querySelector("#readingToolsContent");
+  const storageKey = "fateRingJournal.v1";
+  let journalSession = -1;
+  let journalId = "";
+
+  function open(title, markup) {
+    document.querySelector("#readingToolsTitle").textContent = title;
+    content.innerHTML = markup;
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+  document.querySelector("#closeReadingTools").onclick = () => dialog.close();
+
+  document.querySelector("#physicalDeck").onclick = () => {
+    const question = spreadQuestion();
+    if (!question) {
+      questionHint.textContent = activeSpread === SPREADS.choice ? "请先填写两条不同的道路。" : "请先写下这次抽牌的问题。";
+      (activeSpread === SPREADS.choice ? optionInputs[0] : questionInput).focus();
+      return;
+    }
+    if (activeSpread === SPREADS.daily && readDailyCard(TAROT_DECK)) {
+      beginQuestionReading(question);
+      return;
+    }
+    const cards = TAROT_DECK.map(c => `<option value="${c.id}">${c.cn} · ${c.en}</option>`).join("");
+    open("录入实体牌", `<form id="physicalForm">
+      ${activeSpread.positions.map(role => `<fieldset><legend>${escapeHtml(role)}</legend>
+        <label>牌名<select name="card" required><option value="">选择牌面</option>${cards}</select></label>
+        <label>方向<select name="orientation"><option>正位</option><option>逆位</option></select></label>
+      </fieldset>`).join("")}
+      <p role="status" class="tool-status"></p><button class="tool-primary">解读这副牌</button></form>`);
+    content.querySelector("form").onsubmit = event => {
+      event.preventDefault();
+      const form = new FormData(event.target);
+      const ids = form.getAll("card");
+      if (new Set(ids).size !== ids.length) {
+        content.querySelector("[role=status]").textContent = "同一副实体牌中，每张牌只能使用一次。";
+        return;
+      }
+      const orientations = form.getAll("orientation");
+      const picked = ids.map((id, index) => ({...TAROT_DECK.find(c => c.id === id), reversed: orientations[index] === "逆位"}));
+      dialog.close();
+      beginQuestionReading(question, picked);
+    };
+  };
+
+  readingCards.addEventListener("click", event => {
+    const button = event.target.closest(".art-preview");
+    if (!button) return;
+    const card = selected[Number(button.dataset.cardIndex)];
+    const [theme, reflection] = cardTheme(card);
+    open(card.cn, `<figure class="art-plate">
+      <img src="./back/${card.id}.jpg" alt="${card.cn}原画" style="transform:rotate(${card.reversed ? 180 : 0}deg)">
+      <figcaption><strong>${card.en} · ${card.reversed ? "逆位" : "正位"} · ${theme}</strong>
+        <p>${reflection}</p></figcaption></figure>`);
+  });
+
+  function entries() {
+    const list = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    if (!Array.isArray(list)) throw new Error("Invalid journal");
+    return list;
+  }
+  function createEntry() {
+    if (journalSession !== readingSession) {
+      journalId = crypto.randomUUID();
+      journalSession = readingSession;
+    }
+    const previous = entries().find(item => item.id === journalId);
+    return {
+      id: journalId, date: previous?.date || new Date().toISOString(), spread: activeSpread.label,
+      question: currentQuestion, source: currentReading.source, note: previous?.note || "",
+      cards: selected.map((card, i) => `${activeSpread.positions[i]} · ${card.cn}（${card.reversed ? "逆位" : "正位"}）`),
+      sections: [...currentReading.single.flatMap(card => [{title:card.title, body:card.sections.map(s => s.body).join("\n")}]),
+        ...currentReading.summarySections,
+        ...readingHistory.filter(item => item.answer && !aiBusy).map(item => ({title:item.question, body:item.answer.answerSections.map(s => s.body).join("\n")}))]
+    };
+  }
+  function editEntry(entry) {
+    open(entry.spread, `<h3>${escapeHtml(entry.question)}</h3>
+      <p class="journal-cards">${entry.cards.map(escapeHtml).join(" / ")}</p>
+      <small>${escapeHtml(entry.source)} · ${new Date(entry.date).toLocaleDateString()}</small>
+      ${entry.sections.map(s => `<details><summary>${escapeHtml(s.title)}</summary><p>${escapeHtml(s.body)}</p></details>`).join("")}
+      <label class="note-field">我的观察<textarea maxlength="2000" placeholder="记下一件后来发生的事，或这次想试的行动"></textarea></label>
+      <button class="tool-primary" id="commitJournal">保存到此浏览器</button><p class="tool-status" role="status"></p>`);
+    const note = content.querySelector("textarea");
+    note.value = entry.note;
+    content.querySelector("#commitJournal").onclick = () => {
+      try {
+        const list = entries();
+        const idx = list.findIndex(item => item.id === entry.id);
+        const saved = {...entry, note: note.value.trim()};
+        if (idx === -1) list.unshift(saved);
+        else list[idx] = saved;
+        localStorage.setItem(storageKey, JSON.stringify(list));
+        showJournal();
+      } catch { content.querySelector("[role=status]").textContent = "此浏览器无法写入手记，请保留你的笔记。"; }
+    };
+  }
+  function showJournal() {
+    try {
+      const list = entries();
+      open("牌局手记", list.length ? list.map((e,i) => `<button class="journal-entry" data-entry="${i}">
+        <strong>${escapeHtml(e.question)}</strong><small>${escapeHtml(e.spread)} · ${new Date(e.date).toLocaleDateString()}</small></button>`).join("")
+        : "<p>还没有手记。抽牌后点「记下这次牌局」，可以保存解读和自己的观察。</p>");
+      content.querySelectorAll("[data-entry]").forEach(button => {
+        button.onclick = () => editEntry(list[Number(button.dataset.entry)]);
+      });
+    } catch { open("牌局手记", "<p>暂时无法读取此浏览器的手记。</p>"); }
+  }
+  document.querySelector("#openJournal").onclick = showJournal;
+  document.querySelector("#saveJournal").onclick = () => {
+    if (!currentReading || aiBusy) {
+      open("牌局手记", "<p>解读完成后可以保存这次牌局。</p>");
+      return;
+    }
+    try { editEntry(createEntry()); }
+    catch { open("牌局手记", "<p>此浏览器暂时无法使用本地手记。</p>"); }
+  };
+})();

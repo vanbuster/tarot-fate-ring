@@ -1,0 +1,67 @@
+/* Alpha and colour grading live on each face. Applying either to the 3D
+   button flattens its two children and hides the artwork on the far arc. */
+.select-screen.cover-exact .tarot-card,
+.select-screen.cover-exact .tarot-card.focused {
+  opacity: 1;
+  filter: none;
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
+  transition: transform 115ms ease-out;
+  will-change: transform;
+}
+.select-screen.cover-exact .tarot-face {
+  opacity: var(--face-opacity, .26);
+  border: 1px solid rgba(236, 224, 194, .9);
+  box-shadow: 0 7px 14px rgba(71, 53, 64, .18);
+  transition: opacity 115ms ease-out;
+}
+.card-front img,
+.flying-card img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.select-screen.cover-exact .card-back .card-fallback {
+  color: #eadfc5;
+  font: 500 10px/1.45 Georgia, "Songti SC", serif;
+  letter-spacing: .18em;
+  text-shadow: 0 1px 2px #51434d;
+  background:
+    radial-gradient(ellipse 2px 5px at 50% 16%, #fae7b6 70%, transparent),
+    radial-gradient(ellipse 5px 2px at 50% 16%, #fae7b6 70%, transparent),
+    radial-gradient(ellipse 2px 5px at 50% 84%, #fae7b6 70%, transparent),
+    radial-gradient(ellipse 5px 2px at 50% 84%, #fae7b6 70%, transparent),
+    radial-gradient(circle closest-side, transparent 76%, #c5ae8e 77%, transparent 79%),
+    radial-gradient(ellipse at 48% 41%, #837381, #625565 73%, #49434f);
+}
+.select-screen.cover-exact .card-back .card-fallback::before {
+  inset: 6px;
+  border-color: rgba(231, 206, 165, .72);
+  box-shadow: inset 0 0 0 2px #6c606c, inset 0 0 0 3px rgba(228, 202, 164, .4);
+}
+/* Print the fine radial index around the central seal on both sides of its rim. */
+.select-screen.cover-exact .card-back .card-fallback::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 87%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: repeating-conic-gradient(#d9c49f 0 1.5deg, transparent 1.5deg 15deg);
+  mask-image: radial-gradient(circle closest-side, transparent 81%, #000 83% 95%, transparent 97%);
+}
+.select-screen.cover-exact .tarot-card.focused::before {
+  border-color: #f8ead4;
+  box-shadow: 0 0 15px rgba(247, 219, 163, .52), inset 0 0 8px rgba(255, 247, 221, .42);
+}
+.flying-card {
+  box-shadow: 0 4px 16px rgba(92, 67, 74, .25), 0 0 23px rgba(245, 213, 146, .44);
+}
+@media (prefers-reduced-motion: reduce) {
+  .select-screen.cover-exact :is(.tarot-card, .tarot-face) { transition: none; }
+}

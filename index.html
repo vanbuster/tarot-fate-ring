@@ -7,26 +7,12 @@
   <link rel="stylesheet" href="./ui/table.css">
   <link rel="stylesheet" href="./ui/table-controls.css">
   <link rel="stylesheet" href="./ui/spreads.css">
+  <link rel="stylesheet" href="./ui/ring-light.css">
+  <link rel="stylesheet" href="./ui/reading-tools.css">
+  <link rel="stylesheet" href="./ui/reading-ai.css">
 </head>
 <body>
   <main class="app cover-exact">
-    <canvas class="particle-canvas" id="particleCanvas" aria-hidden="true"></canvas>
-    <div class="particle-placeholder" aria-hidden="true"></div>
-    <svg class="magic-sigil" viewBox="0 0 500 500" aria-hidden="true">
-      <circle cx="250" cy="250" r="225" fill="none" stroke="#d4af37" stroke-width="1.2" />
-      <circle cx="250" cy="250" r="174" fill="none" stroke="#d4af37" stroke-width="0.9" />
-      <circle cx="250" cy="250" r="91" fill="none" stroke="#d4af37" stroke-width="0.8" />
-      <path d="M250 31 L439 359 L61 359 Z" fill="none" stroke="#d4af37" stroke-width="1" />
-      <path d="M250 469 L61 141 L439 141 Z" fill="none" stroke="#d4af37" stroke-width="1" />
-      <path d="M250 72 L278 217 L421 250 L278 283 L250 428 L222 283 L79 250 L222 217 Z" fill="none" stroke="#d4af37" stroke-width="0.9" />
-      <g stroke="#d4af37" stroke-width="0.8" fill="none">
-        <path d="M250 25 V475" />
-        <path d="M25 250 H475" />
-        <path d="M91 91 L409 409" />
-        <path d="M409 91 L91 409" />
-      </g>
-    </svg>
-
     <section class="screen select-screen cover-exact active" id="selectScreen">
       <header class="topbar">
         <div>
@@ -54,10 +40,14 @@
             <label>道路二<input type="text" maxlength="64" id="optionTwo" placeholder="例如：加入新项目"></label>
           </div>
           <textarea class="question-input" id="questionInput" maxlength="160" autocomplete="off" spellcheck="false" placeholder="例如：最近三个月的事业运怎么样"></textarea>
-          <input id="deepseekModelInput" type="hidden" value="deepseek-chat" />
           <div class="question-hint" id="questionHint">请先写下你想询问的主题，命运之轮才会开始回应。</div>
         </div>
         <button class="primary-btn" id="startReadingBtn" type="submit" disabled>开始占卜</button>
+        <div class="reading-tools-links">
+          <button type="button" data-ai-settings>AI 解牌设置</button>
+          <button type="button" id="physicalDeck">读实体牌</button>
+          <button type="button" id="openJournal">牌局手记</button>
+        </div>
       </form>
 
       <section class="question-summary" id="questionSummary" aria-live="polite"></section>
@@ -116,6 +106,7 @@
       <section class="summary-block" id="summaryBlock"></section>
       <section class="followup-panel">
         <h2>继续追问</h2>
+        <div class="ai-prompts" id="aiPrompts"></div>
         <div class="followup-list" id="followUpList"></div>
         <form class="followup-form" id="followUpForm" autocomplete="off">
           <div>
@@ -128,14 +119,37 @@
         </form>
       </section>
       <div class="reading-actions">
+        <button type="button" class="clear-history-btn" data-ai-settings>AI 解牌设置</button>
         <button class="primary-btn api-retry-btn" id="regenerateBtn" type="button">重新生成解读</button>
+        <button type="button" class="clear-history-btn" id="saveJournal">记下这次牌局</button>
         <button class="primary-btn" id="resetBtn" type="button">重新占卜</button>
       </div>
     </section>
   </main>
+  <dialog class="reading-dialog" id="readingToolsDialog" aria-labelledby="readingToolsTitle">
+    <header><h2 id="readingToolsTitle"></h2><button type="button" id="closeReadingTools" aria-label="关闭">关闭</button></header>
+    <div id="readingToolsContent"></div>
+  </dialog>
 
+  <dialog id="aiDialog" class="reading-dialog" aria-labelledby="aiTitle">
+    <header><h2 id="aiTitle">AI 解牌设置</h2><button id="aiDismiss" type="button">关闭</button></header>
+    <p id="aiConnection"></p>
+    <p>启用后，浏览器会把问题、牌阵和本次追问直接发给 DeepSeek，以你的 API 账户计费。个人密钥仅在此页面内存中使用，刷新或关闭后清除。</p>
+    <form id="aiForm" autocomplete="off">
+      <label for="aiKey">个人 DeepSeek API 密钥
+        <input type="password" id="aiKey" required maxlength="256" autocomplete="off" autocapitalize="none" spellcheck="false" />
+      </label>
+      <div class="ai-options">
+        <button id="aiConnect" type="submit" class="tool-primary">启用个人 AI</button>
+        <button id="aiOffline" type="button" hidden>切换到本地牌义</button>
+        <button id="aiServer" type="button" hidden>使用本机 AI 服务</button>
+      </div>
+    </form>
+  </dialog>
   <script src="./ui/spreads.js"></script>
+  <script src="./ui/reading-ai.js"></script>
   <script src="./ui/table.js"></script>
   <script src="./ui/table-controls.js"></script>
+  <script src="./ui/reading-tools.js"></script>
 </body>
 </html>

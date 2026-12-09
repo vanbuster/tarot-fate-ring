@@ -79,7 +79,6 @@ const selectScreen = document.getElementById("selectScreen");
 const readingScreen = document.getElementById("readingScreen");
 const questionForm = document.getElementById("questionForm");
 const questionInput = document.getElementById("questionInput");
-const deepseekModelInput = document.getElementById("deepseekModelInput");
 const questionHint = document.getElementById("questionHint");
 const startReadingBtn = document.getElementById("startReadingBtn");
 const questionSummary = document.getElementById("questionSummary");
@@ -105,7 +104,6 @@ const fullscreenBtn = document.getElementById("fullscreenBtn");
 const readingFullscreenBtn = document.getElementById("readingFullscreenBtn");
 const regenerateBtn = document.getElementById("regenerateBtn");
 const resetBtn = document.getElementById("resetBtn");
-const particleCanvas = document.getElementById("particleCanvas");
 
 let ringCards = [];
 let selected = [];
@@ -121,9 +119,18 @@ let velocity = 0;
 let focusedIndex = 0;
 let isDragging = false;
 let lastX = 0;
+let dragStartX = 0;
 let rafId = 0;
 let previousFrameTime = 0;
 let ringElements = [];
+let litSector = -1;
+const focusHalo = document.createElement("span");
+focusHalo.className = "energy-ring";
+for (let n = 0; n < 4; n++) {
+  const spark = document.createElement("span");
+  spark.className = "spark";
+  focusHalo.appendChild(spark);
+}
 let holdTimer = 0;
 let holdingCard = null;
 let dragMoved = false;
@@ -197,10 +204,14 @@ function clearRecentQuestions() {
 }
 
 function shuffleDeck() {
-  return TAROT_DECK
-    .map(card => ({ ...card, sort: Math.random(), reversed: Math.random() > 0.5 }))
-    .sort((a, b) => a.sort - b.sort)
-    .slice(0, CONFIG.cardCount);
+  const deck = [...TAROT_DECK];
+  const count = Math.min(CONFIG.cardCount, deck.length);
+  // Deal the needed prefix of a Fisher–Yates shuffle without sorting all 78 cards.
+  for (let i = 0; i < count; i++) {
+    const j = i + Math.floor(Math.random() * (deck.length - i));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck.slice(0, count).map(card => ({ ...card, reversed: Math.random() > .5 }));
 }
 
 function createImage(src, alt) {
@@ -215,34 +226,35 @@ function createImage(src, alt) {
   return img;
 }
 
+function renderSlot(role, index) {
+  const card = selected[index];
+  const slot = document.createElement("article");
+  slot.className = `slot ${card ? "filled" : "empty"}`;
+  slot.dataset.slot = String(index);
+  const thumb = document.createElement("div");
+  thumb.className = "slot-thumb";
+  if (card) {
+    thumb.appendChild(createImage(imagePath(card), card.cn));
+  } else {
+    thumb.setAttribute("aria-hidden", "true");
+  }
+  const meta = document.createElement("div");
+  meta.innerHTML = card
+    ? `
+      <div class="slot-role">${role}</div>
+      <div class="slot-name">${card.cn}<br>${card.en}</div>
+      <span class="badge">${card.reversed ? "逆位" : "正位"}</span>
+    `
+    : `
+      <div class="slot-role">${role}</div>
+      <div class="slot-name">等待命运落位</div>
+    `;
+  slot.append(thumb, meta);
+  return slot;
+}
+
 function renderSlots() {
-  slots.innerHTML = "";
-  activeSpread.positions.forEach((role, index) => {
-    const card = selected[index];
-    const slot = document.createElement("article");
-    slot.className = `slot ${card ? "filled" : "empty"}`;
-    slot.dataset.slot = String(index);
-    const thumb = document.createElement("div");
-    thumb.className = "slot-thumb";
-    if (card) {
-      thumb.appendChild(createImage(imagePath(card), card.cn));
-    } else {
-      thumb.setAttribute("aria-hidden", "true");
-    }
-    const meta = document.createElement("div");
-    meta.innerHTML = card
-      ? `
-        <div class="slot-role">${role}</div>
-        <div class="slot-name">${card.cn}<br>${card.en}</div>
-        <span class="badge">${card.reversed ? "逆位" : "正位"}</span>
-      `
-      : `
-        <div class="slot-role">${role}</div>
-        <div class="slot-name">等待命运落位</div>
-      `;
-    slot.append(thumb, meta);
-    slots.appendChild(slot);
-  });
+  slots.replaceChildren(...activeSpread.positions.map(renderSlot));
 }
 
 function updateQuestionGate() {
@@ -291,7 +303,7 @@ function configureSpread() {
   updateQuestionGate();
 }
 
-function beginQuestionReading(question) {
+function beginQuestionReading(question, physicalCards = null) {
   currentQuestion = question.trim();
   rememberRecentQuestion(currentQuestion);
   questionDomain = classifyQuestion(currentQuestion);
@@ -311,6 +323,13 @@ function beginQuestionReading(question) {
     }
   }
   renderSlots();
+  if (physicalCards) {
+    selected = physicalCards;
+    if (activeSpread === SPREADS.daily) storeDailyCard(selected[0], currentQuestion);
+    renderSlots();
+    showReading();
+    return;
+  }
   renderRing();
 }
 
@@ -333,18 +352,8 @@ function renderRing() {
       <span class="tarot-face card-front">
         <span class="card-fallback">${card.cn}<br>${card.en}</span>
       </span>
-      <span class="energy-ring">
-        <span class="spark"></span>
-        <span class="spark"></span>
-        <span class="spark"></span>
-        <span class="spark"></span>
-      </span>
     `;
-    ringElements.push({ el, front: el.querySelector(".card-front"), imageLoaded: false, focus: -1 });
-    el.addEventListener("pointerdown", event => beginHold(event, el, index));
-    el.addEventListener("pointerup", cancelHold);
-    el.addEventListener("pointerleave", cancelHold);
-    el.addEventListener("pointercancel", cancelHold);
+    ringElements.push({ el, front: el.querySelector(".card-front"), light: -1 });
     fragment.appendChild(el);
   });
   ring.replaceChildren(fragment);
@@ -378,31 +387,38 @@ function getNearestSelectableIndex(currentRotation = rotation) {
 
 function updateRing(force = false) {
   if (!ringCards.length) return;
-  const step = 360 / ringCards.length;
-  const previousFocus = focusedIndex;
-  focusedIndex = getNearestSelectableIndex();
-  if (force || previousFocus !== focusedIndex) {
-    ringElements[previousFocus]?.el.classList.remove("focused");
-    ringElements[focusedIndex].el.classList.add("focused");
-  }
+  const count = ringCards.length;
+  const step = 360 / count;
   const compact = window.innerWidth < 860;
-  const radius = compact ? 330 : CONFIG.radius;
   ring.style.transform = `translateY(${compact ? -42 : -138}px) rotateX(${CONFIG.tiltX}deg) rotateY(${rotation}deg)`;
+
+  const nextFocus = getNearestSelectableIndex();
+  if (force || nextFocus !== focusedIndex) {
+    ringElements[focusedIndex]?.el.classList.remove("focused");
+    focusedIndex = nextFocus;
+    const nextCard = ringElements[nextFocus].el;
+    nextCard.classList.add("focused");
+    nextCard.appendChild(focusHalo);
+  }
+
+  // The ring rotates continuously. Depth and sheen change only when a card
+  // crosses a sector, with the browser interpolating between the two poses.
+  const sector = Math.round(normalizeAngle(-rotation) / step) % count;
+  if (!force && sector === litSector) return;
+  litSector = sector;
+  const radius = compact ? 330 : CONFIG.radius;
   ringElements.forEach((entry, index) => {
-    const base = index * step;
-    const angle = Math.abs(shortestDelta(base + rotation));
-    // A card shows its illustrated face at the rear of the ring. Start decoding before it turns.
-    if (!entry.imageLoaded && angle > 50) {
+    const angle = Math.abs(shortestDelta((index - sector) * step));
+    if (entry.front && angle > 50) {
       const card = ringCards[index];
-      entry.front.prepend(createImage(imagePath(card), card.cn));
-      entry.imageLoaded = true;
+      entry.front.appendChild(createImage(`./assets/web/ring/${card.id}.webp`, card.cn));
+      entry.front = null;
     }
-    const focus = 1 - Math.min(angle / 110, 1);
-    if (entry.focus === focus && !force) return;
-    entry.focus = focus;
-    const scale = 0.82 + focus * 0.32;
-    entry.el.style.transform = `rotateY(${base}deg) translateZ(${radius + focus * 52}px) scale(${scale})`;
-    entry.el.style.opacity = (0.26 + focus * 0.74).toFixed(2);
+    const light = 1 - Math.min(angle / 110, 1);
+    if (!force && light === entry.light) return;
+    entry.light = light;
+    entry.el.style.transform = `rotateY(${index * step}deg) translateZ(${radius + light * 52}px) scale(${0.82 + light * 0.32})`;
+    entry.el.style.setProperty("--face-opacity", (0.26 + light * 0.74).toFixed(2));
   });
 }
 
@@ -463,19 +479,20 @@ function focusAdjacentCard(direction) {
 }
 
 ringStage.addEventListener("pointerdown", event => {
-  if (!currentQuestion || !ringCards.length) return;
+  if (!event.isPrimary || event.button !== 0 || !currentQuestion || !ringCards.length) return;
   isDragging = true;
   dragMoved = false;
-  lastX = event.clientX;
+  dragStartX = lastX = event.clientX;
   velocity = 0;
-  const captureTarget = event.target.closest(".tarot-card") || ringStage;
-  captureTarget.setPointerCapture(event.pointerId);
+  const card = event.target.closest(".tarot-card");
+  if (card) beginHold(card, Number(card.dataset.index));
+  (card || ringStage).setPointerCapture(event.pointerId);
 });
 
 ringStage.addEventListener("pointermove", event => {
-  if (!isDragging) return;
+  if (!isDragging || !event.isPrimary) return;
   const delta = event.clientX - lastX;
-  if (Math.abs(delta) > 3) {
+  if (!dragMoved && Math.abs(event.clientX - dragStartX) > 3) {
     dragMoved = true;
     cancelHold();
   }
@@ -485,8 +502,8 @@ ringStage.addEventListener("pointermove", event => {
   requestRingFrame();
 });
 
-function finishDrag() {
-  if (!isDragging) return;
+function finishDrag(event) {
+  if (!isDragging || !event.isPrimary) return;
   isDragging = false;
   cancelHold();
   requestRingFrame();
@@ -496,7 +513,7 @@ ringStage.addEventListener("pointerup", finishDrag);
 ringStage.addEventListener("pointercancel", finishDrag);
 ringStage.addEventListener("lostpointercapture", finishDrag);
 
-function beginHold(event, el, index) {
+function beginHold(el, index) {
   if (!currentQuestion) {
     questionHint.textContent = "请先输入问题，再开始选牌。";
     questionInput.focus();
@@ -529,35 +546,41 @@ function chooseCard(index, el) {
   const card = ringCards[index];
   if (!card || selected.length >= activeSpread.positions.length || selected.some(item => item.id === card.id)) return;
   selected.push(card);
-  flyToSlot(card, el, selected.length - 1);
+  const source = el.getBoundingClientRect();
   el.classList.add("selected");
   updateRing();
   requestRingFrame();
-  renderSlots();
+  const slotIndex = selected.length - 1;
+  slots.children[slotIndex].replaceWith(renderSlot(activeSpread.positions[slotIndex], slotIndex));
+  flyToSlot(card, source, slotIndex);
   if (selected.length === activeSpread.positions.length) {
     if (activeSpread === SPREADS.daily) storeDailyCard(card, currentQuestion);
     resultTimer = window.setTimeout(showReading, 1050);
   }
 }
 
-function flyToSlot(card, sourceEl, slotIndex) {
-  const source = sourceEl.getBoundingClientRect();
+function flyToSlot(card, source, slotIndex) {
   const slotThumb = slots.querySelector(`[data-slot="${slotIndex}"] .slot-thumb`);
   const target = slotThumb.getBoundingClientRect();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const flyer = document.createElement("div");
   flyer.className = "flying-card";
-  flyer.appendChild(createImage(imagePath(card), card.cn));
-  flyer.style.left = `${source.left}px`;
-  flyer.style.top = `${source.top}px`;
-  flyer.style.transform = `translate3d(0,0,0) scale(${source.width / 110}) rotate(${card.reversed ? 180 : 0}deg)`;
-  document.body.appendChild(flyer);
-  requestAnimationFrame(() => {
-    const dx = target.left + target.width / 2 - (source.left + source.width / 2);
-    const dy = target.top + target.height / 2 - (source.top + source.height / 2);
-    flyer.style.opacity = "0.92";
-    flyer.style.transform = `translate3d(${dx}px, ${dy}px, 120px) scale(${target.width / 110}) rotate(${card.reversed ? 180 : 0}deg)`;
+  flyer.setAttribute("aria-hidden", "true");
+  flyer.appendChild(createImage(imagePath(card), ""));
+  Object.assign(flyer.style, {
+    left: `${source.left}px`, top: `${source.top}px`,
+    width: `${source.width}px`, height: `${source.height}px`
   });
-  window.setTimeout(() => flyer.remove(), 900);
+  document.body.appendChild(flyer);
+  const dx = target.x + target.width / 2 - source.x - source.width / 2;
+  const dy = target.y + target.height / 2 - source.y - source.height / 2;
+  const turn = card.reversed ? 180 : 0;
+  const flight = flyer.animate([
+    { transform: `rotate(${turn}deg)`, opacity: 1 },
+    { transform: `translate(${dx * 0.36}px, ${dy * 0.36 - 26}px) scale(.8) rotate(${turn - 5}deg)`, offset: .4, opacity: 1 },
+    { transform: `translate(${dx}px, ${dy}px) scale(${target.width / source.width}, ${target.height / source.height}) rotate(${turn}deg)`, opacity: .94 }
+  ], { duration: 760, easing: "cubic-bezier(.2,.75,.22,1)", fill: "both" });
+  flight.onfinish = flight.oncancel = () => flyer.remove();
 }
 
 function escapeHtml(value) {
@@ -590,324 +613,63 @@ function classifyQuestion(question) {
   return scored[0] ? scored[0].domain : "通用";
 }
 
-function detectQuestionIntent(question) {
-  if (/什么时候|几月|哪.*月|多久|时间|期限|今年|明年|下个月|这个月/.test(question)) return "时间判断";
-  if (/还是|二选一|选哪个|哪一个|先天|后天|天生|努力|命定|人为/.test(question)) return "选择判断";
-  if (/会不会|能不能|有没有|是否|结果|成不成|能成|会成功/.test(question)) return "结果判断";
-  if (/怎么做|怎么办|建议|下一步|如何|行动/.test(question)) return "行动建议";
-  if (/选|选择|A|B|哪个|哪一个|要不要|该不该/.test(question)) return "选择判断";
-  if (/他怎么想|她怎么想|对方|想法|态度|喜欢我吗|在想什么/.test(question)) return "他人视角";
-  if (/风险|注意|小心|阻碍|问题|坑/.test(question)) return "风险提醒";
-  return "综合判断";
-}
-
-function extractTimeRange(question) {
-  const months = ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"];
-  const aliases = [
-    ["1月", "一月"], ["2月", "二月"], ["3月", "三月"], ["4月", "四月"],
-    ["5月", "五月"], ["6月", "六月"], ["7月", "七月"], ["8月", "八月"],
-    ["9月", "九月"], ["10月", "十月"], ["11月", "十一月"], ["12月", "十二月"]
-  ];
-  const found = months.filter(month => question.includes(month));
-  aliases.forEach(([alias, normalized]) => {
-    if (question.includes(alias) && !found.includes(normalized)) found.push(normalized);
-  });
-  ["这个月", "下个月", "三个月内", "半年内", "今年", "明年"].forEach(label => {
-    if (question.includes(label) && !found.includes(label)) found.push(label);
-  });
-  return found;
-}
-
-function extractChoiceOptions(question) {
-  if (/先天|后天|天生|努力|命定|人为/.test(question)) {
-    return ["先天条件/原始禀赋", "后天选择/行动塑造"];
-  }
-  const cleaned = question.replace(/[？?。！!]/g, "");
-  const match = cleaned.match(/(.{1,18}?)(?:还是|或|或者)(.{1,18})/);
-  if (!match) return [];
-  return [match[1], match[2]]
-    .map(part => part.replace(/^(我|我的|这件事|到底|是|要|该|应该)/g, "").trim())
-    .filter(Boolean)
-    .slice(0, 2);
-}
-
-function extractQuestionTarget(question) {
-  if (/事业.*先天|先天.*事业|事业.*后天|后天.*事业/.test(question)) return "事业发展由先天还是后天决定";
-  const targets = [
-    ["找到工作", ["找到工作", "找工作", "拿到offer", "拿 offer", "入职", "面试通过", "录用"]],
-    ["换工作", ["跳槽", "换工作", "换岗", "转行"]],
-    ["关系进展", ["复合", "在一起", "确定关系", "关系发展", "感情发展"]],
-    ["考试或申请结果", ["考试", "上岸", "申请", "录取", "论文", "毕业"]],
-    ["财务改善", ["赚钱", "收入", "投资", "债务", "财务", "存钱"]],
-    ["做出选择", ["选择", "要不要", "该不该", "哪个"]]
-  ];
-  const hit = targets.find(([, keywords]) => keywords.some(keyword => question.includes(keyword)));
-  if (hit) return hit[0];
-  return question.replace(/[？?。！!]/g, "").slice(0, 18) || "这件事";
-}
-
-function parseQuestion(question) {
-  const domain = classifyQuestion(question);
-  const intent = detectQuestionIntent(question);
-  const timeRange = extractTimeRange(question);
-  const options = activeSpread === SPREADS.choice ? optionInputs.map(input => input.value.trim()) : extractChoiceOptions(question);
-  const target = extractQuestionTarget(question);
-  return {
-    original: question,
-    domain,
-    intent,
-    timeRange,
-    options,
-    target,
-    hasTimeRange: timeRange.length > 0
-  };
+function spreadOptions() {
+  return activeSpread === SPREADS.choice ? optionInputs.map(input => input.value.trim()) : [];
 }
 
 function generateLocalReading(question, cards) {
-  return interpretSpread(activeSpread, question, cards, parseQuestion(question), optionInputs.map(input => input.value.trim()));
+  return interpretSpread(activeSpread, question, cards, {domain: classifyQuestion(question)}, spreadOptions());
 }
 
-function aiSettings() {
+function aiContext(question, cards) {
   return {
-    model: deepseekModelInput.value || "deepseek-chat"
-  };
-}
-
-function cardPayload(cards) {
-  return cards.map((card, index) => ({
-    position: activeSpread.positions[index],
-    id: card.id,
-    cn: card.cn,
-    en: card.en,
-    orientation: card.reversed ? "逆位" : "正位",
-    arcana: card.arcana
-  }));
-}
-
-function aiSystemPrompt() {
-  return [
-    "你是一位会说人话的中文塔罗解读师，也像一个温和但直接的咨询者。",
-    "最高优先级：先回答用户原问题本身，再解释塔罗牌。不要先讲抽象牌义。",
-    "每一段都必须围绕用户问题里的核心对象、时间、人物、结果或行动；不能只说机会、节奏、能量、状态。",
-    "按给出的牌阵和每个位置解释，不能给单牌或双牌补出额外的牌。",
-    "如果用户问时间，必须比较每个时间窗口，指出哪个窗口更强、哪个窗口更像调整期，但不能承诺绝对预言。",
-    "如果用户问结果，必须给出倾向判断、影响变量、阻力和用户能改变的部分。",
-    "如果用户问怎么做，必须给出 2-4 个具体动作，动作要能在一周内开始。",
-    "每张牌的解释只服务于用户问题，不要背百科牌义，不要空泛安慰。",
-    "语言自然、具体、像真人在认真回答；短句优先，别装神秘。",
-    "输出必须是 JSON，不要 Markdown，不要代码块。"
-  ].join("\n");
-}
-
-function buildReadingMessages(question, cards, parsed) {
-  return [
-    { role: "system", content: aiSystemPrompt() },
-    {
-      role: "user",
-      content: JSON.stringify({
-        task: `解读${activeSpread.label}牌阵`,
-        positions: activeSpread.positions,
-        strictRules: [
-          "summarySections 的第一段必须直接回答 question，不能出现“不是在给你一个抽象标签”这类套话。",
-          "single 的数量须与 cards 一致，顺序与 positions 一致。",
-          "所有 body 必须出现 question 或 parsedQuestion.target 相关语义，不能只解释牌。",
-          "如果无法确定，也要说“倾向是...”并给判断依据，不能回避用户问题。"
-        ],
-        outputShape: {
-          domain: "问题领域",
-          oneSentence: "一句话直接结论",
-          single: [
-            {
-              role: "当前牌位名",
-              title: "牌位 · 牌名",
-              sections: [
-                { title: "这张牌在说什么", body: "围绕用户问题解释" },
-                { title: "放回你的问题里", body: "直接贴合用户问题" },
-                { title: "它的提醒", body: "具体提醒" }
-              ]
-            }
-          ],
-          summarySections: [
-            { title: "一句话结论", body: "先回答问题" },
-            { title: "我先按你的问题来答", body: "具体判断，不绕" },
-            { title: "为什么这样看", body: "结合牌位说明原因" },
-            { title: "时间/趋势拆解", body: "如果问题里有时间，就逐段分析；没有时间则分析趋势" },
-            { title: "你现在该怎么做", body: "可执行动作" },
-            { title: "需要避免什么", body: "风险与误区" },
-            { title: "可以追问的方向", body: "建议追问" }
-          ]
-        },
-        question,
-        parsedQuestion: parsed,
-        cards: cardPayload(cards),
-        spreadSummary: generateLocalReading(question, cards).summarySections
-      })
-    }
-  ];
-}
-
-function buildFollowUpMessages(originalQuestion, cards, followUpQuestion, history, currentReading) {
-  const parsed = parseQuestion(originalQuestion);
-  const compactHistory = history.slice(-4).map(item => ({
-    question: item.question,
-    answer: item.answer.answerSections ? item.answer.answerSections : item.answer
-  }));
-  return [
-    { role: "system", content: aiSystemPrompt() },
-    {
-      role: "user",
-      content: JSON.stringify({
-        task: "回答塔罗解读页追问",
-        strictRules: [
-          "第一段必须直接回答 followUpQuestion，不要重新泛讲整组牌。",
-          "必须承接 originalQuestion 和 previousFollowUps，避免重复已经说过的话。",
-          "如果追问是行动建议，给出能执行的步骤；如果追问是趋势/结果，给出倾向和判断依据。"
-        ],
-        outputShape: {
-          intent: "追问意图",
-          answerSections: [
-            { title: "先回答你", body: "直接回答追问" },
-            { title: "结合牌来看", body: "用牌解释原因" },
-            { title: "具体动作", body: "下一步动作" },
-            { title: "判断标准", body: "用户如何观察是否在变好" }
-          ]
-        },
-        originalQuestion,
-        parsedQuestion: parsed,
-        cards: cardPayload(cards),
-        previousReading: currentReading && currentReading.summarySections ? currentReading.summarySections : [],
-        previousFollowUps: compactHistory,
-        followUpQuestion
-      })
-    }
-  ];
-}
-
-function withTimeout(promise, ms, controller) {
-  let timeoutId;
-  const timeout = new Promise((_, reject) => {
-    timeoutId = window.setTimeout(() => {
-      if (controller) controller.abort();
-      reject(new Error("DeepSeek 响应超时，请稍后再试"));
-    }, ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => window.clearTimeout(timeoutId));
-}
-
-function friendlyApiError(error) {
-  const message = error && error.message ? error.message : "DeepSeek 服务暂时不可用";
-  if (/Failed to fetch|NetworkError|Load failed/.test(message)) return "网络连接失败，请确认页面服务在线后重试。";
-  if (/超时|aborted|AbortError/i.test(message)) return "DeepSeek 响应超时，请稍后点击重新生成。";
-  if (/401|API Key|未配置|unauthorized/i.test(message)) return "AI 服务未配置完成，请稍后再试。";
-  if (/402|余额|quota|insufficient/i.test(message)) return "AI 服务额度可能不足，请稍后再试。";
-  if (/429|rate/i.test(message)) return "请求太频繁了，请等一小会儿再试。";
-  if (/5\d\d|503|502|500/.test(message)) return "AI 服务暂时不稳定，请稍后重新生成。";
-  return message;
-}
-
-async function callDeepSeek(messages, options = {}) {
-  const settings = aiSettings();
-  const attempts = options.retry === false ? 1 : 2;
-  let lastError = null;
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const controller = new AbortController();
-    try {
-      const response = await withTimeout(fetch("/api/deepseek", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: settings.model,
-          messages,
-          temperature: options.temperature ?? 0.46,
-          max_tokens: options.maxTokens ?? 3000,
-          response_format: { type: "json_object" }
-        })
-      }), options.timeoutMs || 25000, controller);
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(data.error || `DeepSeek 请求失败：${response.status}`);
-      }
-      const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-      if (!content) throw new Error("DeepSeek 没有返回内容");
-      return parseDeepSeekJson(content);
-    } catch (error) {
-      lastError = error;
-      if (attempt === attempts - 1) break;
-      await new Promise(resolve => window.setTimeout(resolve, 650));
-    }
-  }
-  throw new Error(friendlyApiError(lastError));
-}
-
-function parseDeepSeekJson(content) {
-  try {
-    return JSON.parse(content);
-  } catch {
-    const jsonMatch = content.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error("DeepSeek 返回内容不是可解析的 JSON");
-    return JSON.parse(jsonMatch[0]);
-  }
-}
-
-function normalizeAiReading(aiReading, localReading) {
-  const allText = [
-    aiReading.oneSentence || "",
-    ...(Array.isArray(aiReading.summarySections) ? aiReading.summarySections.map(section => `${section.title || ""}${section.body || ""}`) : []),
-    ...(Array.isArray(aiReading.single) ? aiReading.single.flatMap(item => (item.sections || []).map(section => `${section.title || ""}${section.body || ""}`)) : [])
-  ].join("");
-  if (allText.length < 120) {
-    throw new Error("DeepSeek 回答内容过短，请重新抽牌或稍后再试");
-  }
-  const single = Array.isArray(aiReading.single) && aiReading.single.length === localReading.single.length
-    ? aiReading.single.map((item, index) => ({
-      role: localReading.single[index].role,
-      title: item.title || localReading.single[index].title,
-      sections: Array.isArray(item.sections) && item.sections.length
-        ? item.sections.slice(0, 4).map(section => ({
-          title: section.title || "解读",
-          body: section.body || ""
-        }))
-        : localReading.single[index].sections
+    question,
+    spread: activeSpread.label,
+    options: spreadOptions(),
+    cards: cards.map((card, index) => ({
+      position: activeSpread.positions[index], cn: card.cn, en: card.en,
+      orientation: card.reversed ? "逆位" : "正位", theme: cardTheme(card)[0]
     }))
-    : localReading.single;
-  const summarySections = Array.isArray(aiReading.summarySections) && aiReading.summarySections.length
-    ? aiReading.summarySections.slice(0, 8).map(section => ({
-      title: section.title || "解读",
-      body: section.body || ""
-    }))
-    : localReading.summarySections;
-  return {
-    ...localReading,
-    domain: aiReading.domain || localReading.domain,
-    single,
-    summarySections,
-    source: "DeepSeek AI"
   };
 }
 
-function normalizeAiFollowUp(aiAnswer, localAnswer) {
-  if (!Array.isArray(aiAnswer.answerSections) || !aiAnswer.answerSections.length) {
-    throw new Error("DeepSeek 追问回答格式不完整");
-  }
-  return {
-    intent: aiAnswer.intent || localAnswer.intent,
-    answerSections: aiAnswer.answerSections.slice(0, 5).map(section => ({
-      title: section.title || "解读",
-      body: section.body || ""
-    })),
-    source: "DeepSeek AI"
-  };
+function aiSections(sections) {
+  if (!Array.isArray(sections)) return [];
+  return sections.filter(section => section && typeof section.body === "string" && section.body.trim())
+    .slice(0, 5).map(section => ({
+      title: typeof section.title === "string" ? section.title : "解读",
+      body: section.body.trim()
+    }));
 }
 
 async function generateReading(question, cards) {
   const localReading = generateLocalReading(question, cards);
-  if (staticEdition) return localReading;
+  if (readingAI.mode() === "offline") return localReading;
   try {
-    const aiReading = await callDeepSeek(buildReadingMessages(question, cards, localReading.parsed));
-    return normalizeAiReading(aiReading, localReading);
+    const section = {title: "小标题", body: "与原问题、这张牌的象征有关的具体解读"};
+    const answer = await readingAI.request(aiContext(question, cards), {
+      single: [{sections: [section]}], summarySections: [section],
+      followUps: ["一个贴合本次解读、适合继续追问的问题"]
+    });
+    if (!Array.isArray(answer?.single) || answer.single.length !== cards.length) {
+      throw new Error("AI 返回的牌位数量不完整，可重新生成。");
+    }
+    const single = localReading.single.map((item, index) => {
+      const sections = aiSections(answer.single[index]?.sections);
+      if (!sections.length) throw new Error("AI 返回的牌义不完整，可重新生成。");
+      return {...item, sections};
+    });
+    const summarySections = aiSections(answer.summarySections);
+    return {
+      ...localReading, single,
+      summarySections: summarySections.length ? summarySections :
+        single.map(item => ({title: item.title, body: item.sections[0].body})),
+      followUps: Array.isArray(answer.followUps)
+        ? answer.followUps.filter(q => typeof q === "string" && q.trim()).slice(0, 3).map(q => q.trim().slice(0, 100)) : [],
+      source: "DeepSeek AI"
+    };
   } catch (error) {
-    return { ...localReading, aiError: friendlyApiError(error) };
+    return {...localReading, aiError: error.message};
   }
 }
 
@@ -944,47 +706,23 @@ function answerFollowUp(originalQuestion, cards, followUpQuestion, history) {
   };
 }
 
-async function generateFollowUpAnswer(originalQuestion, cards, followUpQuestion, history) {
-  const localAnswer = answerFollowUp(originalQuestion, cards, followUpQuestion, history);
-  if (staticEdition) return localAnswer;
+async function generateFollowUpAnswer(question, cards, followUpQuestion, history) {
+  const fallback = answerFollowUp(question, cards, followUpQuestion, history);
+  if (readingAI.mode() === "offline") return fallback;
   try {
-    const aiAnswer = await callDeepSeek(buildFollowUpMessages(originalQuestion, cards, followUpQuestion, history, currentReading));
-    return normalizeAiFollowUp(aiAnswer, localAnswer);
-  } catch {
-    return localAnswer;
-  }
-}
-
-async function checkApiAvailability() {
-  try {
-    const controller = new AbortController();
-    const response = await withTimeout(fetch("/api/deepseek", {
-      method: "GET",
-      signal: controller.signal
-    }), 6000, controller);
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "AI 服务未连接");
-    if (data.configured === false) throw new Error("AI 服务未配置完成");
-    return true;
+    const answer = await readingAI.request({
+      ...aiContext(question, cards), followUpQuestion,
+      previousReading: currentReading?.summarySections,
+      previousFollowUps: history.slice(-4).map(turn => ({
+        question: turn.question, answer: turn.answer.answerSections
+      }))
+    }, {answerSections: [{title: "直接回答", body: "结合本次追问、牌位和此前对话提出具体建议"}]});
+    const answerSections = aiSections(answer?.answerSections);
+    if (!answerSections.length) throw new Error("AI 返回的追问内容不完整。");
+    return {...fallback, answerSections, source: "DeepSeek AI"};
   } catch (error) {
-    if (!currentQuestion) {
-      questionHint.textContent = friendlyApiError(error);
-    }
-    return false;
+    return {...fallback, aiError: error.message};
   }
-}
-
-function checkRuntimeEnvironment() {
-  const isLocal = ["localhost", "127.0.0.1", ""].includes(location.hostname);
-  const isSecure = location.protocol === "https:" || isLocal;
-  if (location.protocol === "file:") {
-    questionHint.textContent = "请使用网页链接打开 Fate Ring，直接打开 HTML 文件时 AI 和摄像头可能不可用。";
-    return;
-  }
-  if (!isSecure) {
-    questionHint.textContent = "当前不是 HTTPS 页面，浏览器可能会阻止摄像头手势识别。";
-  }
-  if (!staticEdition) checkApiAvailability();
 }
 
 function renderAnswerSections(sections) {
@@ -1008,6 +746,7 @@ function renderFollowUpHistory() {
     </article>
     <article class="followup-message">
       <div class="followup-speaker">${escapeHtml(item.answer.source || "命运之轮")}</div>
+      ${item.answer.aiError ? `<p>${escapeHtml(item.answer.aiError)}</p>` : ""}
       ${renderAnswerSections(item.answer.answerSections)}
     </article>
   `).join("");
@@ -1017,10 +756,10 @@ function renderFollowUpHistory() {
 function renderReadingQuestion() {
   readingQuestion.classList.add("active");
   if (!currentReading) {
-    readingQuestion.innerHTML = `<span class="question-label">原始问题 · 生成中</span>${escapeHtml(currentQuestion)}<span class="ai-badge">${staticEdition ? "本地牌义" : "DeepSeek"}</span>`;
+    readingQuestion.innerHTML = `<span class="question-label">原始问题 · 生成中</span>${escapeHtml(currentQuestion)}<span class="ai-badge">${readingAI.mode() === "offline" ? "本地牌义" : "DeepSeek"}</span>`;
     return;
   }
-  readingQuestion.innerHTML = `<span class="question-label">原始问题 · ${escapeHtml(currentReading.domain)}</span>${escapeHtml(currentQuestion)}<span class="ai-badge${currentReading.aiError ? " warning" : ""}">${escapeHtml(currentReading.source || "DeepSeek AI")}</span>${currentReading.aiError ? `<span class="ai-badge warning">可重新生成</span>` : ""}`;
+  readingQuestion.innerHTML = `<span class="question-label">原始问题 · ${escapeHtml(currentReading.domain)}</span>${escapeHtml(currentQuestion)}<span class="ai-badge${currentReading.aiError ? " warning" : ""}">${escapeHtml(currentReading.source || "DeepSeek AI")}</span>${currentReading.aiError ? `<span class="ai-badge warning">${escapeHtml(currentReading.aiError)}</span>` : ""}`;
 }
 
 function renderSelectedReadingCards() {
@@ -1030,7 +769,10 @@ function renderSelectedReadingCards() {
     const cardEl = document.createElement("article");
     cardEl.className = "reading-card";
     cardEl.innerHTML = `
-      <img src="${imagePath(card)}" alt="${card.cn}" style="transform:${card.reversed ? "rotate(180deg)" : "none"}">
+      <button type="button" class="art-preview" data-card-index="${index}" aria-label="放大${card.cn}原画">
+        <img src="${imagePath(card)}" alt="${card.cn}" style="transform:${card.reversed ? "rotate(180deg)" : "none"}">
+        <span>查看原画</span>
+      </button>
       <div>
         <div class="reading-role">${role}</div>
         <div class="reading-name">${card.cn}</div>
@@ -1080,12 +822,22 @@ function renderReadingResult() {
 }
 
 async function loadCurrentReading() {
+  followUpForm.querySelector("[type=submit]").disabled = true;
+  document.getElementById("aiPrompts").replaceChildren();
   renderReadingLoading();
   const session = readingSession;
   const result = await generateReading(currentQuestion, selected);
   if (session !== readingSession) return;
   currentReading = result;
+  followUpForm.querySelector("[type=submit]").disabled = false;
   renderReadingResult();
+  for (const question of result.followUps || []) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = question;
+    button.addEventListener("click", () => { followUpInput.value = question; followUpInput.focus(); });
+    document.getElementById("aiPrompts").append(button);
+  }
 }
 
 async function showReading() {
@@ -1098,6 +850,7 @@ async function showReading() {
 
 function resetReading() {
   readingSession += 1;
+  readingAI.cancel();
   window.clearTimeout(resultTimer);
   aiBusy = false;
   followUpForm.querySelector("[type=submit]").disabled = false;
@@ -1134,27 +887,6 @@ async function toggleFullscreen() {
     await document.documentElement.requestFullscreen();
   } else {
     await document.exitFullscreen();
-  }
-}
-
-function drawParticlePlaceholder() {
-  if (!particleCanvas.offsetWidth) return;
-  const ctx = particleCanvas.getContext("2d");
-  const dpr = window.devicePixelRatio || 1;
-  particleCanvas.width = window.innerWidth * dpr;
-  particleCanvas.height = window.innerHeight * dpr;
-  particleCanvas.style.width = `${window.innerWidth}px`;
-  particleCanvas.style.height = `${window.innerHeight}px`;
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-  for (let i = 0; i < 86; i += 1) {
-    const x = Math.random() * window.innerWidth;
-    const y = Math.random() * window.innerHeight;
-    const r = Math.random() * 1.7 + 0.4;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = i % 3 === 0 ? "rgba(212,175,55,.52)" : "rgba(202,175,255,.22)";
-    ctx.fill();
   }
 }
 
@@ -1448,7 +1180,7 @@ questionForm.addEventListener("submit", event => {
 followUpForm.addEventListener("submit", async event => {
   event.preventDefault();
   const followUpQuestion = followUpInput.value.trim();
-  if (!followUpQuestion || !currentQuestion || !selected.length || aiBusy) return;
+  if (!followUpQuestion || !currentReading || !selected.length || aiBusy) return;
   rememberRecentQuestion(followUpQuestion);
   aiBusy = true;
   const session = readingSession;
@@ -1483,13 +1215,11 @@ regenerateBtn.addEventListener("click", () => {
 resetBtn.addEventListener("click", resetReading);
 window.addEventListener("resize", () => {
   updateRing(true);
-  drawParticlePlaceholder();
   clearGestureOverlay();
 });
 
 configureSpread();
 renderRecentQuestionOptions();
 renderFollowUpHistory();
-drawParticlePlaceholder();
 clearGestureOverlay();
-checkRuntimeEnvironment();
+

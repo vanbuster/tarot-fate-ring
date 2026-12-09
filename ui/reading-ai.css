@@ -1,0 +1,23 @@
+#aiForm { display: grid; gap: .8rem; }
+#aiForm label { gap: .4rem; }
+#aiForm input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .65rem .75rem;
+  font: inherit;
+  border: 1px solid #cbb7ae;
+  border-radius: 8px;
+  color: #483840;
+  background: #fffaf3;
+}
+.ai-options, .ai-prompts { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ai-prompts button {
+  padding: .4rem .6rem;
+  font: inherit;
+  font-size: .85rem;
+  color: #60484b;
+  border: 1px solid #d4b9ae;
+  border-radius: 1rem;
+  background: #fff9f2;
+  cursor: pointer;
+}
