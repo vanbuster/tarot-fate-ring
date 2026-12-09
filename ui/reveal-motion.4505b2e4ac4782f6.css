@@ -1,0 +1,293 @@
+/* Warm brass traces the title, then a single pass of light crosses each print. */
+.reading-screen.is-revealing { transition-duration: 170ms; }
+.reading-screen.is-revealing .reading-header::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: auto 0 -6px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #af834f 12%, #eac780 32%, #fff0c0 51%, #b99061 65%, transparent);
+  transform-origin: left;
+  animation: reveal-meridian 1020ms cubic-bezier(.19,.8,.25,1) both;
+}
+.reading-screen.is-revealing .title-kicker { animation: reveal-type 460ms ease-out backwards; }
+.reading-screen.is-revealing h1 { animation: reveal-type 620ms 35ms cubic-bezier(.16,.78,.2,1) backwards; }
+.reading-screen.is-revealing .reading-question { animation: reveal-type 400ms 105ms ease-out backwards; }
+.reading-screen.is-revealing .reading-card {
+  animation: reveal-print 650ms calc(120ms + var(--reveal-order) * 110ms) cubic-bezier(.18,.78,.22,1) backwards;
+}
+.reading-screen.is-revealing.from-slots .reading-card {
+  animation: reveal-scrim 340ms calc(120ms + var(--reveal-order) * 110ms) ease-out backwards;
+}
+.screen .print-in-transit, .select-screen.cover-exact .slot-thumb.print-in-transit { opacity: 0; }
+.reading-screen.is-revealing.from-slots .reading-header :is(h1,.title-kicker) { animation-delay: 180ms; }
+.art-return.slot-thumb { border-radius: 6px; overflow: hidden; box-shadow: 0 6px 16px #362c4633; }
+.art-return.slot-thumb img { object-fit: cover; }
+.screen[inert] { pointer-events: none; }
+.app.cover-exact { background-color: #f4efe7; }
+@media (max-width: 860px) {
+  /* Only the active screen contributes to the phone's scroll height during a dissolve. */
+  .app > .screen:not(.active) { position: absolute; inset: 0; height: 100dvh; overflow: hidden; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .question-started :is(.draw-controls, .question-summary) {
+    animation: controls-arrive 300ms cubic-bezier(.2,.78,.24,1) backwards;
+  }
+  @keyframes controls-arrive {
+    from { opacity: 0; translate: 0 9px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
+.art-preview { overflow: hidden; border-radius: 6px; }
+.reading-screen.is-revealing .art-preview::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: -16% -36%;
+  background: linear-gradient(112deg, transparent 34%, #e2b67422 43%, #fff1bc99 49%, #facb742c 54%, transparent 64%);
+  animation: reveal-foil 580ms calc(220ms + var(--reveal-order) * 110ms) ease-out both;
+}
+.reading-screen.is-revealing .interpretations,
+.reading-screen.is-revealing .summary-block { animation: reveal-type 460ms 390ms ease-out backwards; }
+
+@keyframes reveal-type {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes reveal-meridian {
+  0% { transform: scaleX(.02); opacity: 0; }
+  17% { opacity: .92; }
+  72% { transform: scaleX(1); opacity: .8; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+@keyframes reveal-print {
+  0% { opacity: 0; transform: perspective(700px) translateY(25px) rotateX(10deg) scale(.965); }
+  78% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes reveal-foil {
+  from { transform: translateX(-88%); opacity: 0; }
+  28% { opacity: .9; }
+  to { transform: translateX(88%); opacity: 0; }
+}
+
+/* The print defines the final size even while the source scan is downloading. */
+.reading-dialog.art-open {
+  background: radial-gradient(ellipse at 90% 6%, #e9d5c7, transparent 52%),
+              linear-gradient(140deg, #fffcf6, #f4e9df);
+  border-color: #c5a883;
+}
+.reading-dialog.art-open::backdrop {
+  background: radial-gradient(ellipse at 50% 32%, #4b394665, #332632ad);
+}
+.art-film {
+  position: relative;
+  aspect-ratio: var(--plate-aspect);
+  width: min(100%, calc(62dvh * var(--plate-aspect)));
+  margin: 0 auto 14px;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px #b6966980, 0 8px 23px #573c3627;
+}
+.art-underprint, .art-plate .art-film img, .art-return img {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  max-height: none;
+  margin: 0;
+}
+.art-underprint { background: center / contain no-repeat; }
+.art-open.art-entering figcaption,
+.art-open.art-entering header h2 { animation: reveal-type 230ms 120ms ease-out backwards; }
+.art-open.art-entering::backdrop { animation: reveal-scrim 240ms ease-out backwards; }
+.art-return {
+  position: fixed;
+  z-index: 100;
+  margin: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+@keyframes reveal-scrim { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen, .reading-screen.is-revealing, .select-screen.cover-exact .question-panel { transition: none; }
+  .reading-screen.is-revealing *, .reading-screen.is-revealing *::after,
+  .reading-dialog.art-open *, .reading-dialog.art-open::backdrop { animation: none; transition: none; }
+}
+
+/* Keep the table beneath the opening until the chosen print lands on its plate. */
+.screen.reveal-underlay { z-index: 0; isolation: isolate; opacity: 1; visibility: visible; transition: none; }
+.screen.reveal-underlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 66;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 44%, #ba9b8a33, #261c36bf 76%);
+  animation: reveal-scrim 480ms ease-out both;
+}
+.folio-rim {
+  position: fixed;
+  z-index: 67;
+  left: var(--folio-x);
+  top: var(--folio-y);
+  width: calc(2.08 * var(--folio-radius));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, transparent 89%, #e9d3a699 95%, #c1a58344 97%, transparent);
+  animation: folio-rim 740ms 500ms cubic-bezier(.36,.03,.25,1) both;
+}
+@keyframes folio-rim {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+.reading-screen.is-revealing.from-slots {
+  z-index: 2;
+  transition: none;
+  animation: folio-open 740ms 500ms cubic-bezier(.36,.03,.25,1) both;
+}
+@keyframes folio-open {
+  from { clip-path: circle(0px at var(--folio-x) var(--folio-y)); }
+  to { clip-path: circle(var(--folio-radius) at var(--folio-x) var(--folio-y)); }
+}
+.art-return.reveal-hero {
+  z-index: 104;
+  overflow: visible;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #ccab75, 0 0 0 4px #f7dfba70,
+    0 14px 48px #20172991, 0 0 52px #efc58d44;
+  background: #302d47;
+  transform-origin: top left;
+}
+.folio-face { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.folio-caption {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 12px);
+  width: max-content;
+  translate: -50% 0;
+  max-width: calc(100vw - 24px);
+  padding: 6px 14px;
+  border: 1px solid #dbc395b3;
+  border-radius: 2px;
+  background: #322d3dee;
+  color: #fff1d4;
+  box-shadow: 0 2px 12px #1b142e44;
+  text-align: center;
+  font: 500 clamp(13px,1.4vw,17px)/1.5 "Songti SC","STSong",serif;
+  pointer-events: none;
+  animation: folio-caption 1240ms 210ms ease both;
+}
+@keyframes folio-caption {
+  0%, 100% { opacity: 0; }
+  10%, 92% { opacity: 1; }
+}
+.folio-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 29%, #f5d8a0aa 51%, transparent 69%);
+  pointer-events: none;
+  animation: folio-foil 590ms 350ms ease-out both;
+}
+@keyframes folio-foil {
+  from { translate: -90% 0; opacity: 0; }
+  38% { opacity: .43; }
+  to { translate: 90% 0; opacity: 0; }
+}
+
+.reading-question-details { margin-top: 3px; }
+.reading-question-details summary {
+  cursor: pointer;
+  line-height: 1.45;
+  padding: 5px 2px;
+  color: #57434b;
+}
+.reading-question-details summary:focus-visible { outline: 2px solid #745469; outline-offset: 2px; }
+.reading-question-details p { margin: 4px 0; overflow-wrap: anywhere; }
+.reading-question-details :is(.question-expand, .question-collapse) {
+  color: #765633; font-size: .86em; text-decoration: underline; text-underline-offset: 3px;
+}
+.reading-question-details:not([open]) .question-collapse,
+.reading-question-details[open] :is(.question-expand,.question-excerpt) { display: none; }
+/* A phone shows the actual spread together before the longer question and reading. */
+@media (max-width: 860px) {
+  .reading-screen .reading-header { display: flex; align-items: start; gap: 8px; }
+  .reading-screen h1 { font-size: clamp(26px, 7vw, 41px); }
+  .reading-screen .reading-grid { gap: clamp(5px, 1.6vw, 12px); }
+  .reading-screen[data-spread="timeline"] .reading-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .reading-screen[data-spread="choice"] .reading-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .reading-screen:not([data-spread="daily"]) .reading-card {
+    grid-template-columns: minmax(0,1fr);
+    align-content: start;
+    justify-items: center;
+    min-height: 0;
+    padding: 9px 4px;
+    gap: 7px;
+    text-align: center;
+  }
+  .reading-screen:not([data-spread="daily"]) .art-preview { justify-self: center; }
+  .reading-screen:not([data-spread="daily"]) .reading-role { font-size: 13px; }
+  .reading-screen:not([data-spread="daily"]) .reading-name { font-size: clamp(16px, 4vw, 21px); margin: 4px 0 2px; }
+  .reading-screen:not([data-spread="daily"]) .reading-en { font-size: clamp(11px, 3vw, 13px); overflow-wrap: anywhere; }
+  .reading-screen:not([data-spread="daily"]) .reading-card img { width: clamp(57px, 17vw, 81px); height: auto; aspect-ratio: 98 / 150; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-screen.is-revealing.from-slots { animation: none; clip-path: none; }
+}
+@media (orientation: landscape) and (max-height: 480px) and (max-width: 860px) {
+  .reading-screen { gap: 10px; padding: 14px; }
+  .reading-screen h1 { font-size: clamp(24px, 4vw, 31px); }
+  .reading-screen:not([data-spread="daily"]) .reading-card {
+    grid-template-columns: auto minmax(0,1fr);
+    align-items: center;
+    justify-items: start;
+    text-align: start;
+    padding: 7px 9px;
+    column-gap: 8px;
+  }
+  .reading-screen:not([data-spread="daily"]) .reading-card img { width: 55px; }
+  .reading-screen .reading-question { padding: 7px 12px; }
+}
+
+/* A typeset plate preserves identity and orientation when both prints are unavailable. */
+:is(.slot-thumb, .art-preview, .art-underprint, .draw-face):is([data-art-quality="missing"], [data-art-quality="pending"])::before {
+  content: attr(data-print-label);
+  white-space: pre-line;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 4px;
+  color: #5a3d36;
+  background: radial-gradient(ellipse at 50% 42%, #fff6d9, #ecd7ad 77%, #c1a77e);
+  box-shadow: inset 0 0 0 1px #9b784c, inset 0 0 0 4px #f8ead7, inset 0 0 0 5px #b49161;
+  text-align: center;
+  font: 500 clamp(11px, 1.5vw, 17px)/1.5 "Songti SC",serif;
+  pointer-events: none;
+}
+.art-underprint:is([data-art-quality="missing"], [data-art-quality="pending"])::before,
+.art-return.reveal-hero:is([data-art-quality="missing"], [data-art-quality="pending"])::before {
+  font-size: clamp(18px,4vw,32px);
+  border-radius: inherit;
+}
+.art-film > img[hidden] { display: none; }
+.art-preview:is([data-art-quality="missing"],[data-art-quality="pending"])::before {
+  content: attr(data-print-label) "\a" attr(data-print-status);
+  padding-bottom: 16px;
+  font-size: 11px;
+}
+.art-underprint:is([data-art-quality="missing"],[data-art-quality="pending"])::after,
+.art-return.reveal-hero:is([data-art-quality="missing"],[data-art-quality="pending"])::after {
+  content: attr(data-print-status);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14%;
+  color: #785b43;
+  text-align: center;
+  font: 12px/1.4 sans-serif;
+}
+.slot-thumb.draw-arriving::before { visibility: hidden; }

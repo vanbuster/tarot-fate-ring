@@ -1,0 +1,81 @@
+.reading-tools-links { grid-column:1/-1; display:flex; gap:16px; padding-inline: .85rem; }
+.reading-tools-links button, .art-preview {
+  border:0; background:transparent; color:#6b4d52; cursor:pointer; font:inherit;
+}
+.reading-tools-links button { padding:4px 0; border-bottom:1px solid #d4b9ae; font-size:.82rem; }
+.reading-actions { flex-wrap:wrap; gap:10px; }
+.reading-screen, .reading-dialog { overflow-wrap: anywhere; }
+.followup-list:focus-visible { outline: 2px solid #745469; outline-offset: 3px; }
+.art-preview { position:relative; justify-self:start; padding:0; line-height:0; }
+.art-preview span {
+  position:absolute; inset:auto 0 0; color:white; padding:5px 0; font:12px/1.2 serif;
+  background:linear-gradient(rgba(38,28,39,.67),rgba(38,28,39,.89)); border-radius:0 0 6px 6px;
+}
+.reading-dialog {
+  box-sizing:border-box; width:min(580px,94vw); max-height:89dvh; padding:clamp(16px,3vw,30px);
+  color:#493a3c; border:1px solid #cdb7af; border-radius:16px; background:#fbf7f1;
+  box-shadow:0 24px 72px #36262940; overflow:auto;
+}
+.reading-dialog::backdrop { background:rgba(49,34,42,.58); }
+/* Keep native focus restoration and let the sheet finish its exit in the top
+   layer. The gallery handles its own thumbnail-to-print geometry. */
+@media (prefers-reduced-motion: no-preference) {
+  .reading-dialog:not(:has(.art-plate)) {
+    opacity: 0;
+    transform: translateY(16px) scale(.975);
+    transition: opacity 170ms ease, transform 170ms ease,
+      display 170ms allow-discrete, overlay 170ms allow-discrete;
+  }
+  .reading-dialog[open]:not(:has(.art-plate)) {
+    opacity: 1;
+    transform: none;
+    transition-duration: 260ms;
+    transition-timing-function: cubic-bezier(.18,.8,.2,1);
+  }
+  .reading-dialog:not(:has(.art-plate))::backdrop {
+    opacity: 0;
+    transition: opacity 170ms ease, display 170ms allow-discrete, overlay 170ms allow-discrete;
+  }
+  .reading-dialog[open]:not(:has(.art-plate))::backdrop { opacity: 1; }
+  .reading-dialog[open].sheet-closing::backdrop { opacity: 0; }
+  @starting-style {
+    .reading-dialog[open]:not(:has(.art-plate)) { opacity: 0; transform: translateY(16px) scale(.975); }
+    .reading-dialog[open]:not(:has(.art-plate))::backdrop { opacity: 0; }
+  }
+}
+.reading-dialog header { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.reading-dialog h2 { font:500 1.65rem Georgia,"Songti SC",serif; margin:.1rem 0; }
+.reading-dialog button, .reading-dialog select, .reading-dialog textarea {
+  color:inherit; font:inherit; padding:.55rem .7rem; border:1px solid #cbb7ae; border-radius:8px; background:#fffaf3;
+}
+.reading-dialog button { cursor:pointer; }
+.reading-dialog fieldset { border:1px solid #ddccc2; border-radius:8px; margin:12px 0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; }
+.reading-dialog label, .reading-dialog .journal-entry { display:grid; gap:4px; }
+.reading-dialog .tool-primary { background:#e9c9bd; }
+.reading-dialog small { color:#725d62; }
+.reading-dialog details { padding:.55rem 0; border-bottom:1px solid #ddccc2; }
+.reading-dialog summary { cursor:pointer; }
+.reading-dialog p { white-space:pre-line; line-height:1.55; }
+.reading-dialog .journal-entry { width:100%; text-align:left; margin:.65rem 0; }
+.note-field { margin:1rem 0; }
+.note-field textarea { min-height:5rem; resize:vertical; }
+.journal-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.form-status { margin:8px 0 0; color:#65534d; font-size:.875rem; }
+.form-status:empty { display:none; }
+.answer-jump {
+  min-height: 44px; border: 0; padding-inline: 0; background: transparent;
+  color: #61484a; text-decoration: underline; text-underline-offset: .2em;
+}
+.answer-jump[hidden] { display:none; }
+.art-plate { text-align:center; margin:12px 0 0; }
+.art-plate img { display:block; object-fit:contain; margin:0 auto 10px; width:auto; max-width:100%; height:auto; max-height:66dvh; border-radius:4px; }
+/* Match the cover to the device density without loading desktop art on a phone. */
+@supports (background-image: image-set(url("cover.avif") type("image/avif"))) {
+  :root { --cover-art: image-set(url("../assets/web/cover-1800.avif") type("image/avif") 1x, url("../assets/web/cover-2560.avif") type("image/avif") 2x, url("../assets/web/cover-2560.webp") type("image/webp") 1x); }
+  @media (min-width: 1801px) {
+    :root { --cover-art: image-set(url("../assets/web/cover-2560.avif") type("image/avif"), url("../assets/web/cover-2560.webp") type("image/webp")); }
+  }
+  @media (max-width: 860px) {
+    :root { --cover-art: image-set(url("../assets/web/cover-1280.avif") type("image/avif"), url("../assets/web/cover-1280.webp") type("image/webp")); }
+  }
+}

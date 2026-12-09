@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>THE FATE RING | 塔罗牌3D命运之轮</title>
-  <link rel="stylesheet" href="./ui/table.1da138dfee09c2ca.css">
+  <link rel="stylesheet" href="./ui/table.c69c59757a418596.css">
   <link rel="stylesheet" href="./ui/table-controls.7d197daf3b94d125.css">
   <link rel="stylesheet" href="./ui/spreads.add2e0671c960d24.css">
   <link rel="stylesheet" href="./ui/ring-light.6642e7eafc1a84ff.css">
   <link rel="stylesheet" href="./ui/draw-motion.c22e32450390401d.css">
-  <link rel="stylesheet" href="./ui/reading-tools.cd381999bb906638.css">
-  <link rel="stylesheet" href="./ui/reveal-motion.19672cf4c2c6717a.css">
-  <link rel="stylesheet" href="./ui/plate-size.efec2f6121712841.css">
+  <link rel="stylesheet" href="./ui/reading-tools.d3b3af881b009d66.css">
+  <link rel="stylesheet" href="./ui/reveal-motion.4505b2e4ac4782f6.css">
+  <link rel="stylesheet" href="./ui/plate-size.4a7c2478eee965c2.css">
   <link rel="stylesheet" href="./ui/reading-ai.05f3402343b36e1f.css">
   <link rel="stylesheet" href="./ui/orbit-motion.d5e4520d7d9094f4.css">
   <link rel="stylesheet" href="./ui/deck-dial.1743386e708ede99.css">
@@ -61,8 +61,8 @@
       <div class="orbit-atmosphere" aria-hidden="true"></div>
       <canvas class="orbit-trails" id="orbitTrails" aria-hidden="true"></canvas>
       <div class="orbit-options">
-        <button type="button" id="orbitAudio" aria-label="牌桌音效" aria-pressed="false">音效 · 关</button>
-        <button type="button" id="orbitHaptics" aria-label="牌桌震动" aria-pressed="false" hidden>震动 · 关</button>
+        <button type="button" id="orbitAudio" aria-pressed="false">音效 · 关</button>
+        <button type="button" id="orbitHaptics" aria-pressed="false" hidden>震动 · 关</button>
       </div>
       <section class="question-summary" id="questionSummary" aria-label="本次问题">
         <span class="question-label" id="tableQuestionDomain"></span>
@@ -109,6 +109,7 @@
         <div class="dial-window"><div class="dial-track"></div></div>
       </div>
       <section class="slots" id="slots" aria-label="牌阵位置"></section>
+      <div class="question-announcement" id="drawnCardNotice" role="status" aria-atomic="true"></div>
     </section>
 
     <section class="screen reading-screen" id="readingScreen" inert>
@@ -129,7 +130,7 @@
       <section class="followup-panel">
         <h2>继续追问</h2>
         <div class="ai-prompts" id="aiPrompts"></div>
-        <div class="followup-list" id="followUpList"></div>
+        <div class="followup-list" id="followUpList" role="region" aria-label="追问记录"></div>
         <form class="followup-form" id="followUpForm" autocomplete="off">
           <div>
             <label for="followUpInput">追问问题</label>
@@ -140,6 +141,7 @@
           <button class="primary-btn" type="submit" disabled>追问</button>
         </form>
         <p id="followUpStatus" class="form-status" role="status"></p>
+        <button type="button" class="answer-jump" id="jumpToAnswer" aria-controls="followUpList" hidden>查看最新回答 ↓</button>
       </section>
       <div class="reading-actions">
         <button type="button" class="clear-history-btn" data-ai-settings>AI 解牌设置</button>
@@ -185,14 +187,15 @@
       </div>
     </form>
   </dialog>
-  <script src="./ui/spreads.ff1adbd2ee66ef30.js"></script>
+  <script src="./ui/spreads.f302aabaa79e35c0.js"></script>
   <script src="./ui/reading-ai.ccac0346b6d027dc.js"></script>
-  <script src="./ui/draw-motion.30ec5d6cc9a6e257.js"></script>
+  <script src="./ui/draw-motion.ab1018e975265ede.js"></script>
   <script src="./ui/orbit-motion.bcdb43f02484c62b.js"></script>
-  <script src="./ui/reveal-motion.44e1a3b5a56df378.js"></script>
-  <script src="./ui/deck-dial.fa2f7a9d07a9a76d.js"></script>
-  <script src="./ui/table.472fb3651d9a128c.js"></script>
+  <script src="./ui/reveal-motion.5504de1d30fe03be.js"></script>
+  <script src="./ui/deck-dial.40874ad10b56debc.js"></script>
+  <script src="./ui/card-art.f34843864220eacd.js"></script>
+  <script src="./ui/table.32a6515018da00a2.js"></script>
   <script src="./ui/table-controls.3c1577af4d8c0f15.js"></script>
-  <script src="./ui/reading-tools.b887072e85dd77f3.js"></script>
+  <script src="./ui/reading-tools.687f0dbf39997f69.js"></script>
 </body>
 </html>
