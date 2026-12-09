@@ -56,7 +56,10 @@
 
       <div class="orbit-atmosphere" aria-hidden="true"></div>
       <canvas class="orbit-trails" id="orbitTrails" aria-hidden="true"></canvas>
-      <button type="button" class="orbit-audio" id="orbitAudio" aria-label="牌桌音效" aria-pressed="false">音效 · 关</button>
+      <div class="orbit-options">
+        <button type="button" id="orbitAudio" aria-label="牌桌音效" aria-pressed="false">音效 · 关</button>
+        <button type="button" id="orbitHaptics" aria-label="牌桌震动" aria-pressed="false" hidden>震动 · 关</button>
+      </div>
       <section class="question-summary" id="questionSummary" aria-live="polite"></section>
 
       <svg class="fate-flow" viewBox="0 0 1000 520" preserveAspectRatio="none" aria-hidden="true">

@@ -4,7 +4,9 @@ const CONFIG = {
   tiltX: -17,
   dragSensitivity: 0.22,
   gestureSensitivity: 265,
-  inertia: 0.92,
+  // Degrees per nominal 60 Hz frame, and degrees lost per frame during a coast.
+  maxFlingSpeed: 12,
+  coastFriction: 0.095,
   holdMs: 1400
 };
 
@@ -116,6 +118,7 @@ let recentQuestions = loadRecentQuestions();
 let rotation = 0;
 let velocity = 0;
 let stepAngle = null;
+let ringDirection = 1;
 const reducedRingMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let focusedIndex = 0;
 let isDragging = false;
@@ -123,6 +126,7 @@ let lastX = 0;
 let dragStartX = 0;
 let dragStartY = 0;
 let pointerDownAt = 0;
+let lastDragAt = 0;
 let pointerTap = false;
 let rafId = 0;
 let previousFrameTime = 0;
@@ -350,6 +354,7 @@ function beginQuestionReading(question, physicalCards = null) {
 
 function renderRing() {
   stopRingMotion();
+  ringDirection = 1;
   const fragment = document.createDocumentFragment();
   ringElements = [];
   ringCards = shuffleDeck();
@@ -399,6 +404,10 @@ function getNearestSelectableIndex(currentRotation = rotation) {
   return nearestIndex;
 }
 
+function getRingSelectionIndex() {
+  return ringCards.length ? getNearestSelectableIndex(stepAngle ?? rotation) : -1;
+}
+
 function updateRing(force = false) {
   if (!ringCards.length) return;
   const count = ringCards.length;
@@ -407,21 +416,23 @@ function updateRing(force = false) {
   ring.style.transform = `translateY(${compact ? -42 : -138}px) rotateX(${CONFIG.tiltX}deg) rotateY(${rotation}deg)`;
 
   orbitMotion.move(rotation);
-  const nextFocus = getNearestSelectableIndex(stepAngle ?? rotation);
-  // A draw can take the destination card while the ring is still turning.
-  if (stepAngle !== null) stepAngle += shortestDelta(-nextFocus * step - stepAngle);
-  if (force || nextFocus !== focusedIndex) {
+  // The halo stays with the seat at the front. Button intent is kept separately
+  // so another press can retarget, or confirm, before the printed card arrives.
+  const sector = Math.round(normalizeAngle(-rotation) / step) % count;
+  if (force || sector !== focusedIndex) {
     ringElements[focusedIndex]?.el.classList.remove("focused");
-    if (!force) orbitMotion.tick();
-    focusedIndex = nextFocus;
-    const nextCard = ringElements[nextFocus].el;
+    if (!force) {
+      orbitMotion.tick();
+      ringHaptics.tick();
+    }
+    focusedIndex = sector;
+    const nextCard = ringElements[sector].el;
     nextCard.classList.add("focused");
     nextCard.appendChild(focusHalo);
   }
 
   // The ring rotates continuously. Depth and sheen change only when a card
   // crosses a sector, with the browser interpolating between the two poses.
-  const sector = Math.round(normalizeAngle(-rotation) / step) % count;
   if (!force && sector === litSector) return;
   litSector = sector;
   const radius = compact ? 330 : CONFIG.radius;
@@ -459,7 +470,7 @@ function animate(now) {
     previousFrameTime = 0;
     return;
   }
-  const frames = previousFrameTime ? Math.min((now - previousFrameTime) / (1000 / 60), 3) : 1;
+  const frames = previousFrameTime ? Math.min((now - previousFrameTime) / (1000 / 60), 4) : 1;
   previousFrameTime = now;
   let moving = false;
   if (!isDragging && !gestureSelectingEl) {
@@ -467,10 +478,23 @@ function animate(now) {
       rotation += shortestDelta(-getNearestSelectableIndex(stepAngle ?? rotation) * 360 / ringCards.length - rotation);
       stepAngle = null;
       velocity = 0;
-    } else if (stepAngle !== null) {
+    } else if (stepAngle === null && Math.abs(velocity) > 0.08) {
+      // Constant angular friction makes release distance proportional to speed
+      // squared. Integration uses elapsed time, independent of display Hz.
+      const speed = Math.abs(velocity);
+      const elapsed = Math.min(frames, speed / CONFIG.coastFriction);
+      const nextSpeed = Math.max(0, speed - CONFIG.coastFriction * elapsed);
+      rotation += Math.sign(velocity) * (speed + nextSpeed) * elapsed / 2;
+      velocity = Math.sign(velocity) * nextSpeed;
+      moving = true;
+    } else {
+      if (stepAngle === null) {
+        const seat = -getNearestSelectableIndex() * 360 / ringCards.length;
+        stepAngle = rotation + shortestDelta(seat - rotation);
+      }
       // A critically damped spring keeps both position and speed on a retarget.
       const delta = stepAngle - rotation;
-      const damping = 0.28;
+      const damping = 0.18;
       const decay = Math.exp(-damping * frames);
       const correction = (velocity - damping * delta) * frames;
       rotation = stepAngle - (delta - correction) * decay;
@@ -481,17 +505,6 @@ function animate(now) {
         stepAngle = null;
         velocity = 0;
       }
-    } else if (Math.abs(velocity) > 0.02) {
-      const decay = CONFIG.inertia ** frames;
-      rotation += velocity * (1 - decay) / (1 - CONFIG.inertia);
-      velocity *= decay;
-      moving = true;
-    } else {
-      velocity = 0;
-      const step = 360 / ringCards.length;
-      const delta = shortestDelta(-getNearestSelectableIndex() * step - rotation);
-      moving = Math.abs(delta) > 0.02;
-      rotation += moving ? delta * (1 - 0.91 ** frames) : delta;
     }
   }
   updateRing();
@@ -503,7 +516,9 @@ function turnToCard(index) {
   cancelHold();
   cancelGestureHold();
   const from = stepAngle ?? rotation;
-  stepAngle = from + shortestDelta(-index * 360 / ringCards.length - from);
+  const turn = shortestDelta(-index * 360 / ringCards.length - from);
+  if (turn) ringDirection = -Math.sign(turn);
+  stepAngle = from + turn;
   if (reducedRingMotion.matches) {
     rotation = stepAngle;
     velocity = 0;
@@ -513,11 +528,11 @@ function turnToCard(index) {
   if (stepAngle !== null) requestRingFrame();
 }
 
-function focusAdjacentCard(direction) {
+function focusAdjacentCard(direction, fromIndex = getRingSelectionIndex()) {
   if (!ringCards.length || !currentQuestion || !direction) return;
   const count = ringCards.length;
   for (let offset = 1; offset <= count; offset++) {
-    const next = (focusedIndex + Math.sign(direction) * offset + count) % count;
+    const next = (fromIndex + Math.sign(direction) * offset + count) % count;
     if (ringElements[next].el.classList.contains("selected")) continue;
     turnToCard(next);
     return;
@@ -540,6 +555,7 @@ ringStage.addEventListener("pointerdown", event => {
   dragStartX = lastX = event.clientX;
   dragStartY = event.clientY;
   pointerDownAt = performance.now();
+  lastDragAt = event.timeStamp;
   pointerTap = false;
   velocity = 0;
   const card = event.target.closest(".tarot-card");
@@ -554,8 +570,16 @@ ringStage.addEventListener("pointermove", event => {
     dragMoved = true;
     cancelHold();
   }
-  velocity = delta * CONFIG.dragSensitivity;
-  rotation += velocity;
+  const turn = delta * CONFIG.dragSensitivity;
+  const dt = Math.max(1, event.timeStamp - lastDragAt);
+  const rate = Math.max(-CONFIG.maxFlingSpeed, Math.min(CONFIG.maxFlingSpeed, turn * (1000 / 60) / dt));
+  // Keep a short, time-weighted history instead of treating the last event's
+  // distance as speed. Reversing the finger starts a new release direction.
+  if (turn && Math.sign(turn) !== Math.sign(velocity)) velocity = 0;
+  velocity += (rate - velocity) * (1 - Math.exp(-dt / 32));
+  if (turn) ringDirection = -Math.sign(turn);
+  rotation += turn;
+  lastDragAt = event.timeStamp;
   lastX = event.clientX;
   requestRingFrame();
 });
@@ -565,6 +589,8 @@ function finishDrag(event) {
   isDragging = false;
   cancelHold();
   pointerTap = event.type === "pointerup" && !dragMoved && performance.now() - pointerDownAt <= 220;
+  const rest = Math.max(0, event.timeStamp - lastDragAt - 24);
+  velocity *= event.type === "pointerup" && dragMoved ? Math.max(0, 1 - rest / 80) : 0;
   requestRingFrame();
 }
 
@@ -608,17 +634,19 @@ function chooseCard(index, el) {
   cancelGestureHold();
   const card = ringCards[index];
   if (!card || selected.length >= activeSpread.positions.length || selected.some(item => item.id === card.id)) return;
+  isDragging = false;
   selected.push(card);
   updateDrawProgress();
   orbitMotion.draw();
+  ringHaptics.draw();
+  const direction = ringDirection;
   const source = el.getBoundingClientRect();
   el.classList.add("selected");
-  updateRing();
-  requestRingFrame();
+  focusAdjacentCard(direction, index);
   const slotIndex = selected.length - 1;
   slots.children[slotIndex].replaceWith(renderSlot(activeSpread.positions[slotIndex], slotIndex));
   const thumb = slots.children[slotIndex].querySelector(".slot-thumb");
-  drawMotion.fly(card, el, source, thumb);
+  drawMotion.fly(card, el, source, thumb, direction);
   if (selected.length === activeSpread.positions.length) {
     if (activeSpread === SPREADS.daily) storeDailyCard(card, currentQuestion);
     const session = readingSession;
@@ -1085,7 +1113,8 @@ function onGestureResults(results) {
       stepAngle = null;
       const delta = -dx * CONFIG.gestureSensitivity;
       rotation += delta;
-      velocity = (delta * 16) / dt;
+      ringDirection = -Math.sign(delta);
+      velocity = Math.max(-CONFIG.maxFlingSpeed, Math.min(CONFIG.maxFlingSpeed, (delta * (1000 / 60)) / dt));
       requestRingFrame();
       cancelGestureHold();
       setGestureStatus("滑动中", true);

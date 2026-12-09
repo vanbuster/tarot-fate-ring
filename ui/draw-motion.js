@@ -5,14 +5,15 @@ const drawMotion = (() => {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const duration = 880;
 
-  function fly(card, sourceCard, source, thumb) {
+  function fly(card, sourceCard, source, thumb, direction = 1) {
     if (reduced.matches || !source.width || !source.height) return;
     const target = thumb.getBoundingClientRect();
     if (!target.width || !target.height) return;
     const dx = target.left + target.width / 2 - source.left - source.width / 2;
     const dy = target.top + target.height / 2 - source.top - source.height / 2;
-    const shoulder = Math.min(100, innerWidth * .12);
-    const cx = dx / 2 + (dx < 0 ? shoulder : -shoulder);
+    // Leave the ring along the same tangent as the selection turn.
+    const shoulder = Math.min(142, innerWidth * .18);
+    const cx = dx / 2 - direction * shoulder;
     const cy = Math.min(0, dy) - Math.min(165, innerHeight * .22);
 
     const layer = document.createElement("div");
@@ -66,11 +67,12 @@ const drawMotion = (() => {
       return { transform: `translate3d(${x}px,${y}px,0) scale(${scale(target.width / source.width)},${scale(target.height / source.height)})` };
     });
     const flight = comet.animate(travel, { duration, easing: "cubic-bezier(.34,.36,.6,.96)", fill: "both" });
+    const roll = (bank, yaw) => `rotateZ(${bank * direction}deg) rotateY(${yaw * direction}deg)`;
     turn.animate([
-      { transform: "rotateZ(0deg) rotateY(0deg)", easing: "ease-out" },
-      { offset: .16, transform: "rotateZ(-7deg) rotateY(-12deg)", easing: "cubic-bezier(.5,0,.21,1)" },
-      { offset: .50, transform: "rotateZ(3deg) rotateY(180deg)", easing: "ease-out" },
-      { transform: "rotateZ(0deg) rotateY(180deg)" }
+      { transform: roll(0, 0), easing: "cubic-bezier(.28,.2,.52,1)" },
+      { offset: .2, transform: roll(-18, 43), easing: "cubic-bezier(.36,.02,.25,1)" },
+      { offset: .52, transform: roll(5, 180), easing: "ease-out" },
+      { transform: roll(0, 180) }
     ], { duration, fill: "both" });
 
     let resolve;
@@ -84,6 +86,7 @@ const drawMotion = (() => {
     active.add(draw);
     flight.onfinish = () => {
       if (!active.has(draw)) return;
+      ringHaptics.land();
       thumb.classList.remove("draw-arriving");
       comet.hidden = true;
       const ripple = impact.animate([
