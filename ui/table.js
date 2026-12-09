@@ -11,7 +11,6 @@ const CONFIG = {
 let activeSpread = SPREADS.timeline;
 const questionDrafts = { timeline: "", daily: "" };
 let readingSession = 0;
-let resultTimer = 0;
 const staticEdition = /(^|\.)github\.io$/i.test(location.hostname) || location.protocol === "file:";
 const spreadSelect = document.getElementById("spreadSelect");
 const optionInputs = [document.getElementById("optionOne"), document.getElementById("optionTwo")];
@@ -234,7 +233,9 @@ function renderSlot(role, index) {
   const thumb = document.createElement("div");
   thumb.className = "slot-thumb";
   if (card) {
-    thumb.appendChild(createImage(imagePath(card), card.cn));
+    const face = createImage(imagePath(card), card.cn);
+    if (card.reversed) face.style.transform = "rotate(180deg)";
+    thumb.appendChild(face);
   } else {
     thumb.setAttribute("aria-hidden", "true");
   }
@@ -253,7 +254,14 @@ function renderSlot(role, index) {
   return slot;
 }
 
+function updateDrawProgress() {
+  const positions = activeSpread.positions;
+  document.getElementById("drawProgress").textContent = selected.length < positions.length
+    ? `${selected.length + 1} / ${positions.length}　·　${positions[selected.length]}` : "牌阵已就位";
+}
+
 function renderSlots() {
+  updateDrawProgress();
   slots.replaceChildren(...activeSpread.positions.map(renderSlot));
 }
 
@@ -318,7 +326,7 @@ function beginQuestionReading(question, physicalCards = null) {
     const today = readDailyCard(TAROT_DECK);
     if (today) {
       selected = [today.card];
-      showReading();
+      showReading({ reveal: false });
       return;
     }
   }
@@ -358,6 +366,7 @@ function renderRing() {
   });
   ring.replaceChildren(fragment);
   updateRing(true);
+  orbitMotion.begin(ringElements);
 }
 
 function normalizeAngle(angle) {
@@ -392,9 +401,11 @@ function updateRing(force = false) {
   const compact = window.innerWidth < 860;
   ring.style.transform = `translateY(${compact ? -42 : -138}px) rotateX(${CONFIG.tiltX}deg) rotateY(${rotation}deg)`;
 
+  orbitMotion.move(rotation);
   const nextFocus = getNearestSelectableIndex();
   if (force || nextFocus !== focusedIndex) {
     ringElements[focusedIndex]?.el.classList.remove("focused");
+    if (!force) orbitMotion.tick();
     focusedIndex = nextFocus;
     const nextCard = ringElements[nextFocus].el;
     nextCard.classList.add("focused");
@@ -409,7 +420,7 @@ function updateRing(force = false) {
   const radius = compact ? 330 : CONFIG.radius;
   ringElements.forEach((entry, index) => {
     const angle = Math.abs(shortestDelta((index - sector) * step));
-    if (entry.front && angle > 50) {
+    if (entry.front && (angle > 50 || index === focusedIndex)) {
       const card = ringCards[index];
       entry.front.appendChild(createImage(`./assets/web/ring/${card.id}.webp`, card.cn));
       entry.front = null;
@@ -472,14 +483,17 @@ function focusAdjacentCard(direction) {
   for (let offset = 1; offset <= count; offset++) {
     const next = (focusedIndex + Math.sign(direction) * offset + count) % count;
     if (ringElements[next].el.classList.contains("selected")) continue;
+    const from = ring.style.transform;
     rotation += shortestDelta(-next * 360 / count - rotation);
     updateRing();
+    orbitMotion.step(ring, from);
     return;
   }
 }
 
 ringStage.addEventListener("pointerdown", event => {
   if (!event.isPrimary || event.button !== 0 || !currentQuestion || !ringCards.length) return;
+  orbitMotion.interrupt();
   isDragging = true;
   dragMoved = false;
   dragStartX = lastX = event.clientX;
@@ -546,41 +560,23 @@ function chooseCard(index, el) {
   const card = ringCards[index];
   if (!card || selected.length >= activeSpread.positions.length || selected.some(item => item.id === card.id)) return;
   selected.push(card);
+  updateDrawProgress();
+  orbitMotion.draw();
   const source = el.getBoundingClientRect();
   el.classList.add("selected");
   updateRing();
   requestRingFrame();
   const slotIndex = selected.length - 1;
   slots.children[slotIndex].replaceWith(renderSlot(activeSpread.positions[slotIndex], slotIndex));
-  flyToSlot(card, source, slotIndex);
+  const thumb = slots.children[slotIndex].querySelector(".slot-thumb");
+  drawMotion.fly(card, el, source, thumb);
   if (selected.length === activeSpread.positions.length) {
     if (activeSpread === SPREADS.daily) storeDailyCard(card, currentQuestion);
-    resultTimer = window.setTimeout(showReading, 1050);
+    const session = readingSession;
+    drawMotion.afterLanding(() => {
+      if (session === readingSession) showReading();
+    });
   }
-}
-
-function flyToSlot(card, source, slotIndex) {
-  const slotThumb = slots.querySelector(`[data-slot="${slotIndex}"] .slot-thumb`);
-  const target = slotThumb.getBoundingClientRect();
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const flyer = document.createElement("div");
-  flyer.className = "flying-card";
-  flyer.setAttribute("aria-hidden", "true");
-  flyer.appendChild(createImage(imagePath(card), ""));
-  Object.assign(flyer.style, {
-    left: `${source.left}px`, top: `${source.top}px`,
-    width: `${source.width}px`, height: `${source.height}px`
-  });
-  document.body.appendChild(flyer);
-  const dx = target.x + target.width / 2 - source.x - source.width / 2;
-  const dy = target.y + target.height / 2 - source.y - source.height / 2;
-  const turn = card.reversed ? 180 : 0;
-  const flight = flyer.animate([
-    { transform: `rotate(${turn}deg)`, opacity: 1 },
-    { transform: `translate(${dx * 0.36}px, ${dy * 0.36 - 26}px) scale(.8) rotate(${turn - 5}deg)`, offset: .4, opacity: 1 },
-    { transform: `translate(${dx}px, ${dy}px) scale(${target.width / source.width}, ${target.height / source.height}) rotate(${turn}deg)`, opacity: .94 }
-  ], { duration: 760, easing: "cubic-bezier(.2,.75,.22,1)", fill: "both" });
-  flight.onfinish = flight.oncancel = () => flyer.remove();
 }
 
 function escapeHtml(value) {
@@ -768,6 +764,7 @@ function renderSelectedReadingCards() {
     const role = activeSpread.positions[index];
     const cardEl = document.createElement("article");
     cardEl.className = "reading-card";
+    cardEl.style.setProperty("--reveal-order", index);
     cardEl.innerHTML = `
       <button type="button" class="art-preview" data-card-index="${index}" aria-label="放大${card.cn}原画">
         <img src="${imagePath(card)}" alt="${card.cn}" style="transform:${card.reversed ? "rotate(180deg)" : "none"}">
@@ -840,18 +837,24 @@ async function loadCurrentReading() {
   }
 }
 
-async function showReading() {
+async function showReading({ reveal = true } = {}) {
+  orbitMotion.stop();
   stopGestureMode();
   selectScreen.classList.remove("active");
   readingScreen.classList.add("active");
+  readingScreen.scrollTop = 0;
   renderSelectedReadingCards();
+  if (reveal) revealMotion.begin(readingScreen);
   await loadCurrentReading();
 }
 
 function resetReading() {
+  revealMotion.settle();
+  orbitMotion.stop();
   readingSession += 1;
   readingAI.cancel();
-  window.clearTimeout(resultTimer);
+  drawMotion.settle();
+  cancelHold();
   aiBusy = false;
   followUpForm.querySelector("[type=submit]").disabled = false;
   optionInputs.forEach(input => { input.value = ""; });

@@ -1,0 +1,89 @@
+/* Preserve the painted cover at rest; lower the ambient light when a reading starts. */
+.orbit-atmosphere {
+  position:absolute; inset:0; z-index:12; pointer-events:none; opacity:0;
+  background:
+    radial-gradient(ellipse at 50% 52%,transparent 14%,rgba(44,28,62,.18) 49%,rgba(32,23,49,.56) 100%),
+    linear-gradient(180deg,transparent 8%,rgba(65,49,81,.13) 33%,rgba(49,32,68,.47) 68%,rgba(76,55,77,.14));
+  transition:opacity 620ms cubic-bezier(.18,.72,.26,1);
+}
+.question-started .orbit-atmosphere { opacity:1; }
+.orbit-trails {
+  position:absolute; left:3%; top:30%; width:94%; height:49%; pointer-events:none;
+  z-index:17; opacity:0; transition:opacity 240ms ease;
+}
+.question-started .orbit-trails { opacity:1; }
+.select-screen.cover-exact.question-started .question-summary {
+  width:auto; max-width:75%; left:50%; top:22%; transform:translateX(-50%);
+  color:#503b48; background:rgba(255,250,241,.9); text-align:center;
+  padding:5px 13px; border:1px solid #d6c3aa; white-space:nowrap;
+}
+.question-started .draw-controls {
+  border:1px solid rgba(251,218,157,.65); border-radius:28px; padding:4px;
+  background:rgba(48,32,56,.79); box-shadow:0 3px 24px #47334e40;
+}
+.question-started .draw-controls button {
+  transition:transform 130ms ease,background 130ms ease; box-shadow:none;
+}
+.question-started .draw-controls button:active { transform:scale(.93); }
+.question-started .draw-controls #drawFocused {
+  color:#402e39; border-color:#eee0c5;
+  background:linear-gradient(115deg,#e5be90,#fff0c9 48%,#dbb19e);
+}
+.draw-progress {
+  position:absolute; left:50%; bottom:calc(100% + 5px); transform:translateX(-50%);
+  color:#fff0cf; background:rgba(48,32,56,.82); border-radius:14px;
+  white-space:nowrap; padding:3px 9px; font:500 12px/1.3 Georgia,"Songti SC",serif; letter-spacing:.08em;
+}
+.orbit-audio {
+  cursor:pointer; position:absolute; right:2.6%; top:calc(6.1vh + 52px); z-index:32;
+  padding:6px 10px; min-height:32px; font-size:12px; letter-spacing:.04em; color:#624d55;
+  border-radius:20px; border:1px solid #bd9e925c; background:rgba(255,248,235,.88);
+}
+.orbit-audio[aria-pressed=true] { color:#fff2d5; background:#564351; }
+.select-screen.cover-exact.question-started .fate-flow :is(.flow-orbit,.flow-arc,.flow-star) { animation:none; }
+.select-screen.cover-exact.question-started .fate-flow { opacity:.42; }
+@media(max-width:680px) {
+  .orbit-audio { right:14px; top:60px; min-height:32px; }
+  .select-screen.cover-exact.question-started .question-summary { left:50%; top:18%; width:max-content; max-width:87%; }
+  .orbit-trails { top:29%; height:39%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .orbit-atmosphere,.orbit-trails,.question-started .draw-controls button { transition:none; }
+  .orbit-trails { display:none; }
+}
+.select-screen.cover-exact #startReadingBtn {
+  position:relative; overflow:hidden; isolation:isolate;
+  transition:transform 160ms ease,box-shadow 220ms ease;
+}
+.select-screen.cover-exact #startReadingBtn:not(:disabled) {
+  background:linear-gradient(115deg,#b77c69 0%,#eac1a0 43%,#fbdfaa 75%,#dfae80);
+  box-shadow:inset 0 0 0 1px rgba(255,242,206,.68),0 8px 18px #87572c40;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #startReadingBtn:not(:disabled)::after {
+    content:""; position:absolute; inset:-60% -15%; pointer-events:none;
+    background:linear-gradient(105deg,transparent 34%,rgba(255,250,225,.64) 49%,transparent 62%);
+    animation:orbit-foil-pass 800ms ease-out both;
+  }
+  @keyframes orbit-foil-pass { from {transform:translateX(-95%)} to {transform:translateX(95%)} }
+  .select-screen.cover-exact #startReadingBtn:not(:disabled):hover {transform:translateY(-2px)}
+  .select-screen.cover-exact #startReadingBtn:not(:disabled):active {transform:translateY(1px) scale(.97)}
+}
+.question-started .orbit-atmosphere {
+  background:
+    radial-gradient(ellipse at 52% 54%,rgba(255,221,159,.13) 0%,transparent 28%),
+    radial-gradient(ellipse at 2% 64%,rgba(49,39,91,.70),transparent 52%),
+    radial-gradient(ellipse at 95% 68%,rgba(119,65,93,.53),transparent 46%),
+    linear-gradient(180deg,transparent 11%,rgba(51,39,66,.18) 32%,rgba(44,33,65,.49) 68%,rgba(62,43,70,.25));
+}
+.question-started .tarot-card.focused .card-back { box-shadow:0 8px 20px #30203465,inset 0 0 0 2px #ffe7ab; }
+@media (prefers-reduced-motion:no-preference) {
+  .question-started .tarot-card.focused .card-back::after {
+    content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+    background:linear-gradient(115deg,transparent 28%,#fcdeb748 46%,#fff6cd81 50%,#fbd2a92e 54%,transparent 71%);
+    animation:orbit-focus-sheen 460ms cubic-bezier(.18,.71,.33,1) both;
+  }
+  @keyframes orbit-focus-sheen {
+    from {transform:translateX(-78%);opacity:0} 35% {opacity:.75} to {transform:translateX(78%);opacity:0}
+  }
+}

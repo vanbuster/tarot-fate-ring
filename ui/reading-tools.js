@@ -11,7 +11,13 @@
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
   }
-  document.querySelector("#closeReadingTools").onclick = () => dialog.close();
+  document.querySelector("#closeReadingTools").onclick = () => revealMotion.closeArt(dialog);
+  dialog.addEventListener("cancel", event => {
+    if (!dialog.classList.contains("art-open")) return;
+    event.preventDefault();
+    revealMotion.closeArt(dialog);
+  });
+  dialog.addEventListener("close", () => { if (!dialog.open) revealMotion.clearArt(dialog); });
 
   document.querySelector("#physicalDeck").onclick = () => {
     const question = spreadQuestion();
@@ -51,10 +57,29 @@
     if (!button) return;
     const card = selected[Number(button.dataset.cardIndex)];
     const [theme, reflection] = cardTheme(card);
+    const thumb = button.querySelector("img");
+    const aspect = thumb.naturalWidth && thumb.naturalHeight ? thumb.naturalWidth / thumb.naturalHeight : 0.60;
+    const rotation = card.reversed ? 180 : 0;
     open(card.cn, `<figure class="art-plate">
-      <img src="./back/${card.id}.jpg" alt="${card.cn}原画" style="transform:rotate(${card.reversed ? 180 : 0}deg)">
+      <div class="art-film" style="--plate-aspect:${aspect}">
+        <span class="art-underprint" aria-hidden="true" style="background-image:url('${imagePath(card)}');transform:rotate(${rotation}deg)"></span>
+        <img src="./back/${card.id}.jpg" alt="${card.cn}原画" style="transform:rotate(${rotation}deg)">
+      </div>
       <figcaption><strong>${card.en} · ${card.reversed ? "逆位" : "正位"} · ${theme}</strong>
         <p>${reflection}</p></figcaption></figure>`);
+    const caption = content.querySelector("figcaption");
+    const scan = content.querySelector(".art-film img");
+    scan.addEventListener("load", () => {
+      scan.parentElement.style.setProperty("--plate-aspect", scan.naturalWidth / scan.naturalHeight);
+    }, { once: true });
+    scan.addEventListener("error", () => {
+      scan.hidden = true;
+      const status = document.createElement("small");
+      status.setAttribute("role", "status");
+      status.textContent = "原画暂时无法加载，当前显示预览图。";
+      caption.append(status);
+    }, { once: true });
+    revealMotion.openArt(dialog, button);
   });
 
   function entries() {

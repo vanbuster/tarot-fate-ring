@@ -1,0 +1,94 @@
+/* Warm brass traces the title, then a single pass of light crosses each print. */
+.reading-screen.is-revealing { transition-duration: 170ms; }
+.reading-screen.is-revealing .reading-header::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: auto 0 -6px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #af834f 12%, #eac780 32%, #fff0c0 51%, #b99061 65%, transparent);
+  transform-origin: left;
+  animation: reveal-meridian 1020ms cubic-bezier(.19,.8,.25,1) both;
+}
+.reading-screen.is-revealing .title-kicker { animation: reveal-type 460ms ease-out backwards; }
+.reading-screen.is-revealing h1 { animation: reveal-type 620ms 35ms cubic-bezier(.16,.78,.2,1) backwards; }
+.reading-screen.is-revealing .reading-question { animation: reveal-type 400ms 105ms ease-out backwards; }
+.reading-screen.is-revealing .reading-card {
+  animation: reveal-print 650ms calc(120ms + var(--reveal-order) * 110ms) cubic-bezier(.18,.78,.22,1) backwards;
+}
+.art-preview { overflow: hidden; border-radius: 6px; }
+.reading-screen.is-revealing .art-preview::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: -16% -36%;
+  background: linear-gradient(112deg, transparent 34%, #e2b67422 43%, #fff1bc99 49%, #facb742c 54%, transparent 64%);
+  animation: reveal-foil 580ms calc(220ms + var(--reveal-order) * 110ms) ease-out both;
+}
+.reading-screen.is-revealing .interpretations,
+.reading-screen.is-revealing .summary-block { animation: reveal-type 460ms 390ms ease-out backwards; }
+
+@keyframes reveal-type {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes reveal-meridian {
+  0% { transform: scaleX(.02); opacity: 0; }
+  17% { opacity: .92; }
+  72% { transform: scaleX(1); opacity: .8; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+@keyframes reveal-print {
+  0% { opacity: 0; transform: perspective(700px) translateY(25px) rotateX(10deg) scale(.965); }
+  78% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes reveal-foil {
+  from { transform: translateX(-88%); opacity: 0; }
+  28% { opacity: .9; }
+  to { transform: translateX(88%); opacity: 0; }
+}
+
+/* The print defines the final size even while the source scan is downloading. */
+.reading-dialog.art-open {
+  background: radial-gradient(ellipse at 90% 6%, #e9d5c7, transparent 52%),
+              linear-gradient(140deg, #fffcf6, #f4e9df);
+  border-color: #c5a883;
+}
+.reading-dialog.art-open::backdrop {
+  background: radial-gradient(ellipse at 50% 32%, #4b394665, #332632ad);
+}
+.art-film {
+  position: relative;
+  aspect-ratio: var(--plate-aspect);
+  width: min(100%, calc(62dvh * var(--plate-aspect)));
+  margin: 0 auto 14px;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px #b6966980, 0 8px 23px #573c3627;
+}
+.art-underprint, .art-plate .art-film img, .art-return img {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  max-height: none;
+  margin: 0;
+}
+.art-underprint { background: center / contain no-repeat; }
+.art-open.art-entering figcaption,
+.art-open.art-entering header { animation: reveal-type 230ms 120ms ease-out backwards; }
+.art-open.art-entering::backdrop { animation: reveal-scrim 240ms ease-out backwards; }
+.art-return {
+  position: fixed;
+  z-index: 100;
+  margin: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+@keyframes reveal-scrim { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-screen, .reading-screen.is-revealing { transition: none; }
+  .reading-screen.is-revealing *, .reading-screen.is-revealing *::after,
+  .reading-dialog.art-open *, .reading-dialog.art-open::backdrop { animation: none; transition: none; }
+}

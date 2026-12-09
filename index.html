@@ -8,8 +8,11 @@
   <link rel="stylesheet" href="./ui/table-controls.css">
   <link rel="stylesheet" href="./ui/spreads.css">
   <link rel="stylesheet" href="./ui/ring-light.css">
+  <link rel="stylesheet" href="./ui/draw-motion.css">
   <link rel="stylesheet" href="./ui/reading-tools.css">
+  <link rel="stylesheet" href="./ui/reveal-motion.css">
   <link rel="stylesheet" href="./ui/reading-ai.css">
+  <link rel="stylesheet" href="./ui/orbit-motion.css">
 </head>
 <body>
   <main class="app cover-exact">
@@ -50,6 +53,9 @@
         </div>
       </form>
 
+      <div class="orbit-atmosphere" aria-hidden="true"></div>
+      <canvas class="orbit-trails" id="orbitTrails" aria-hidden="true"></canvas>
+      <button type="button" class="orbit-audio" id="orbitAudio" aria-label="牌桌音效" aria-pressed="false">音效 · 关</button>
       <section class="question-summary" id="questionSummary" aria-live="polite"></section>
 
       <svg class="fate-flow" viewBox="0 0 1000 520" preserveAspectRatio="none" aria-hidden="true">
@@ -82,6 +88,7 @@
       </aside>
 
       <nav class="draw-controls" id="drawControls" aria-label="选牌">
+        <span class="draw-progress" id="drawProgress" aria-live="polite"></span>
         <button type="button" data-step="-1" aria-label="上一张牌" title="上一张（←）">‹</button>
         <button type="button" id="drawFocused">抽取此牌</button>
         <button type="button" data-step="1" aria-label="下一张牌" title="下一张（→）">›</button>
@@ -148,6 +155,9 @@
   </dialog>
   <script src="./ui/spreads.js"></script>
   <script src="./ui/reading-ai.js"></script>
+  <script src="./ui/draw-motion.js"></script>
+  <script src="./ui/orbit-motion.js"></script>
+  <script src="./ui/reveal-motion.js"></script>
   <script src="./ui/table.js"></script>
   <script src="./ui/table-controls.js"></script>
   <script src="./ui/reading-tools.js"></script>
