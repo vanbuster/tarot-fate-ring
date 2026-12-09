@@ -3,34 +3,36 @@
 const drawMotion = (() => {
   const active = new Set();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const duration = 940;
+  const duration = 880;
 
   function fly(card, sourceCard, source, thumb) {
-    if (reduced.matches || !source.width || !source.height ||
-        !CSS.supports("offset-path", 'path("M 0 0 Q 1 1 2 2")')) return;
+    if (reduced.matches || !source.width || !source.height) return;
     const target = thumb.getBoundingClientRect();
     if (!target.width || !target.height) return;
-    const sx = source.left + source.width / 2;
-    const sy = source.top + source.height / 2;
-    const tx = target.left + target.width / 2;
-    const ty = target.top + target.height / 2;
-    const inward = tx < innerWidth / 2 ? 1 : -1;
-    const cx = (sx + tx) / 2 + inward * Math.min(115, innerWidth * .13);
-    const cy = Math.max(40, Math.min(sy, ty) - Math.min(165, innerHeight * .22));
-    const path = `path("M ${sx} ${sy} Q ${cx} ${cy} ${tx} ${ty}")`;
+    const dx = target.left + target.width / 2 - source.left - source.width / 2;
+    const dy = target.top + target.height / 2 - source.top - source.height / 2;
+    const shoulder = Math.min(100, innerWidth * .12);
+    const cx = dx / 2 + (dx < 0 ? shoulder : -shoulder);
+    const cy = Math.min(0, dy) - Math.min(165, innerHeight * .22);
 
     const layer = document.createElement("div");
     layer.className = "draw-layer";
     layer.setAttribute("aria-hidden", "true");
-    layer.style.setProperty("--draw-path", path);
-    layer.innerHTML = '<span class="draw-tail"></span><div class="draw-comet"><div class="draw-turn"></div></div><span class="draw-impact"></span>';
-    const tail = layer.querySelector(".draw-tail");
+    layer.innerHTML = '<div class="draw-comet"><span class="draw-tail"></span><div class="draw-turn"></div></div><span class="draw-impact"></span>';
+    selectScreen.appendChild(layer);
+    const origin = layer.getBoundingClientRect();
     const comet = layer.querySelector(".draw-comet");
     const turn = layer.querySelector(".draw-turn");
     const impact = layer.querySelector(".draw-impact");
-    comet.style.width = source.width + "px";
-    comet.style.height = source.height + "px";
-    const back = sourceCard.querySelector(".card-back").cloneNode(true);
+    Object.assign(comet.style, {
+      left: `${source.left - origin.left}px`, top: `${source.top - origin.top}px`,
+      width: `${source.width}px`, height: `${source.height}px`
+    });
+    comet.style.setProperty("--flight-duration", `${duration}ms`);
+    comet.style.setProperty("--heading", `${Math.atan2(dy - cy, dx - cx)}rad`);
+    const print = sourceCard.querySelector(".card-back");
+    const back = print.cloneNode(true);
+    back.style.opacity = getComputedStyle(print).opacity;
     const face = document.createElement("div");
     face.className = "draw-face";
     face.textContent = card.cn;
@@ -49,41 +51,27 @@ const drawMotion = (() => {
     }).catch(() => {});
     turn.append(back, face);
     thumb.classList.add("draw-arriving");
-    // Keep the overlay in the same styling scope as the source card.
-    selectScreen.appendChild(layer);
-    // A screen can create a fixed containing block; use its actual origin.
-    const origin = layer.getBoundingClientRect();
-    if (origin.left || origin.top) {
-      layer.style.setProperty("--draw-path", `path("M ${sx-origin.left} ${sy-origin.top} Q ${cx-origin.left} ${cy-origin.top} ${tx-origin.left} ${ty-origin.top}")`);
-    }
     Object.assign(impact.style, {
-      left: (tx - origin.left) + "px", top: (ty - origin.top) + "px",
-      width: (target.width + 12) + "px", height: (target.height + 8) + "px"
+      left: `${target.left - origin.left + target.width / 2}px`,
+      top: `${target.top - origin.top + target.height / 2}px`,
+      width: `${target.width + 12}px`, height: `${target.height + 8}px`
     });
 
-    const options = { duration, fill: "both", easing: "linear" };
-    const travel = [
-      { offset: 0, offsetDistance: "0%", transform: "scale(1)" },
-      { offset: .34, offsetDistance: "21%", transform: "scale(1.05)" },
-      { offset: .58, offsetDistance: "38%", transform: "scale(.97)" },
-      { offset: .76, offsetDistance: "64%", transform: "scale(.74)" },
-      { offset: 1, offsetDistance: "100%", transform: `scale(${target.width/source.width},${target.height/source.height})` }
-    ];
-    const flight = comet.animate(travel, options);
+    // Sample the arc once. During flight the compositor only moves and scales
+    // the print, even on engines without CSS motion paths.
+    const travel = Array.from({ length: 17 }, (_, i) => {
+      const p = i / 16, bow = 2 * p * (1 - p);
+      const x = dx * p * p + cx * bow, y = dy * p * p + cy * bow;
+      const scale = end => 1 + .24 * bow + (end - 1) * p * p;
+      return { transform: `translate3d(${x}px,${y}px,0) scale(${scale(target.width / source.width)},${scale(target.height / source.height)})` };
+    });
+    const flight = comet.animate(travel, { duration, easing: "cubic-bezier(.34,.36,.6,.96)", fill: "both" });
     turn.animate([
-      { offset: 0, transform: "rotateZ(0) rotateY(0)" },
-      { offset: .14, transform: "rotateZ(-4deg) rotateY(22deg)" },
-      { offset: .37, transform: "rotateZ(-5deg) rotateY(180deg)" },
-      { offset: .62, transform: "rotateZ(-3deg) rotateY(180deg)" },
-      { offset: 1, transform: "rotateZ(0) rotateY(180deg)" }
-    ], options);
-    tail.animate([
-      { offset: 0, offsetDistance: "0%", opacity: 0 },
-      { offset: .28, offsetDistance: "3%", opacity: .75 },
-      { offset: .58, offsetDistance: "18%", opacity: .7 },
-      { offset: .84, offsetDistance: "57%", opacity: .8 },
-      { offset: 1, offsetDistance: "100%", opacity: 0 }
-    ], options);
+      { transform: "rotateZ(0deg) rotateY(0deg)", easing: "ease-out" },
+      { offset: .16, transform: "rotateZ(-7deg) rotateY(-12deg)", easing: "cubic-bezier(.5,0,.21,1)" },
+      { offset: .50, transform: "rotateZ(3deg) rotateY(180deg)", easing: "ease-out" },
+      { transform: "rotateZ(0deg) rotateY(180deg)" }
+    ], { duration, fill: "both" });
 
     let resolve;
     const draw = { finished: new Promise(done => { resolve = done; }), finish };

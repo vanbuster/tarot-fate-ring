@@ -44,16 +44,9 @@
   z-index: 78;
   pointer-events: none;
 }
-.draw-comet, .draw-tail {
-  position: absolute;
-  top: 0;
-  left: 0;
-  offset-path: var(--draw-path);
-  offset-anchor: center;
-}
 .draw-comet {
+  position: absolute;
   perspective: 780px;
-  offset-rotate: 0deg;
 }
 .draw-turn {
   position: absolute;
@@ -85,17 +78,28 @@
   object-fit: cover;
 }
 .draw-tail {
+  position: absolute;
+  right: 50%;
+  top: calc(50% - 5px);
   width: clamp(70px, 10vw, 156px);
-  height: 11px;
+  height: 10px;
   border-radius: 100%;
-  offset-rotate: auto;
-  offset-anchor: right center;
+  transform-origin: right center;
+  animation: draw-wake var(--flight-duration) ease-in-out both;
   background:
     radial-gradient(ellipse at 84% 52%, #fff3c6 0 3%, #ddb77a 4%, transparent 13%),
     radial-gradient(ellipse at 68% 50%, #eed4b191 0 7%, transparent 14%),
     linear-gradient(to right, transparent, #978aa65c, #dbad75a6 78%, transparent);
 }
+@keyframes draw-wake {
+  0%, 30%, 100% { transform: rotate(var(--heading)) scaleX(.45); opacity: 0; }
+  65% { transform: rotate(var(--heading)) scaleX(1.2); opacity: .9; }
+}
 .slot-thumb.draw-arriving img { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .slot.filled :is(.slot-name, .badge) { transition: opacity 180ms ease-out, translate 180ms ease-out; }
+  .slot-thumb.draw-arriving + div :is(.slot-name, .badge) { opacity: 0; translate: 0 4px; transition: none; }
+}
 .draw-impact {
   position: absolute;
   opacity: 0;

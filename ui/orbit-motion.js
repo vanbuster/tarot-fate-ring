@@ -5,7 +5,7 @@ const orbitMotion = (() => {
   const audioButton = document.getElementById("orbitAudio");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let width = 0, height = 0, frame = 0, lastPaint = 0, phase = 0, angle = 0, power = 0, direction = 1;
-  let sound = null, soundOn = false, lastTick = 0, stepAnimation = null, active = false;
+  let sound = null, soundOn = false, lastTick = 0, active = false;
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -94,16 +94,10 @@ const orbitMotion = (() => {
     const now=performance.now();
     if(now-lastTick>65){tone(840,.055,.018);lastTick=now;}
   }
-  function step(el,from) {
-    if(reduce.matches || !from || !el.animate) return;
-    stepAnimation?.cancel();
-    stepAnimation=el.animate([{transform:from},{transform:el.style.transform}],{duration:220,easing:"cubic-bezier(.19,.78,.23,1)"});
-  }
-  function interrupt() {stepAnimation?.cancel();stepAnimation=null;}
-  function stop() {active=false;interrupt();cancelAnimationFrame(frame);frame=0;lastPaint=0;power=0;ctx?.clearRect(0,0,width,height);}
+  function stop() {active=false;cancelAnimationFrame(frame);frame=0;lastPaint=0;power=0;ctx?.clearRect(0,0,width,height);}
   function draw() {tone(523.25,.32,.034);tone(783.99,.54,.029,.09);tone(1046.5,.46,.013,.17);}
   window.addEventListener("resize",()=>{if(active) resize();});
   document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0;lastPaint=0;power=0;ctx?.clearRect(0,0,width,height);}});
-  reduce.addEventListener("change",()=>{if(reduce.matches){interrupt();cancelAnimationFrame(frame);frame=0;power=0;ctx?.clearRect(0,0,width,height);}});
-  return {begin,move,tick,step,interrupt,stop,draw};
+  reduce.addEventListener("change",()=>{if(reduce.matches){cancelAnimationFrame(frame);frame=0;power=0;ctx?.clearRect(0,0,width,height);}});
+  return {begin,move,tick,stop,draw};
 })();

@@ -1,3 +1,28 @@
+// A native close retains its fading top layer on engines with discrete overlay
+// transitions. Elsewhere, keep the sheet modal until the short exit completes.
+function closeToolDialog(dialog) {
+  if (CSS.supports("overlay", "auto") || reducedControls.matches || !dialog.animate) {
+    dialog.close();
+    return;
+  }
+  if (dialog.classList.contains("sheet-closing")) return;
+  const { opacity, transform } = getComputedStyle(dialog);
+  dialog.classList.add("sheet-closing");
+  dialog.inert = true;
+  const exit = dialog.animate([{ opacity, transform }, { opacity: 0, transform: "translateY(12px) scale(.975)" }],
+    { id: "sheet-exit", duration: 150, easing: "ease-in" });
+  exit.onfinish = () => { dialog.close(); dialog.inert = false; dialog.classList.remove("sheet-closing"); };
+}
+function openToolDialog(dialog) {
+  if (dialog.classList.contains("sheet-closing")) {
+    dialog.getAnimations().find(animation => animation.id === "sheet-exit")?.cancel();
+    dialog.inert = false;
+    dialog.classList.remove("sheet-closing");
+    if (!dialog.contains(document.activeElement)) dialog.querySelector("button")?.focus({preventScroll: true});
+  }
+  if (!dialog.open) dialog.showModal();
+}
+
 (() => {
   const dialog = document.querySelector("#readingToolsDialog");
   const content = document.querySelector("#readingToolsContent");
@@ -8,14 +33,17 @@
   function open(title, markup) {
     document.querySelector("#readingToolsTitle").textContent = title;
     content.innerHTML = markup;
-    if (!dialog.open) dialog.showModal();
+    openToolDialog(dialog);
     dialog.scrollTop = 0;
   }
-  document.querySelector("#closeReadingTools").onclick = () => revealMotion.closeArt(dialog);
+  function close() {
+    if (dialog.classList.contains("art-open")) revealMotion.closeArt(dialog);
+    else closeToolDialog(dialog);
+  }
+  document.querySelector("#closeReadingTools").onclick = close;
   dialog.addEventListener("cancel", event => {
-    if (!dialog.classList.contains("art-open")) return;
     event.preventDefault();
-    revealMotion.closeArt(dialog);
+    close();
   });
   dialog.addEventListener("close", () => { if (!dialog.open) revealMotion.clearArt(dialog); });
 
@@ -47,7 +75,7 @@
       }
       const orientations = form.getAll("orientation");
       const picked = ids.map((id, index) => ({...TAROT_DECK.find(c => c.id === id), reversed: orientations[index] === "逆位"}));
-      dialog.close();
+      closeToolDialog(dialog);
       beginQuestionReading(question, picked);
     };
   };

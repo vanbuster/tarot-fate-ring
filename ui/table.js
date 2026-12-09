@@ -115,10 +115,15 @@ const RECENT_QUESTIONS_KEY = "fateRingRecentQuestions";
 let recentQuestions = loadRecentQuestions();
 let rotation = 0;
 let velocity = 0;
+let stepAngle = null;
+const reducedRingMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let focusedIndex = 0;
 let isDragging = false;
 let lastX = 0;
 let dragStartX = 0;
+let dragStartY = 0;
+let pointerDownAt = 0;
+let pointerTap = false;
 let rafId = 0;
 let previousFrameTime = 0;
 let ringElements = [];
@@ -270,6 +275,7 @@ function updateQuestionGate() {
   selectScreen.classList.toggle("question-started", hasQuestion);
   ringStage.classList.toggle("locked", !hasQuestion);
   questionForm.classList.toggle("hidden", hasQuestion);
+  questionForm.inert = hasQuestion;
   questionSummary.classList.toggle("active", hasQuestion);
   questionSummary.innerHTML = hasQuestion
     ? `<span class="question-label">问题 · ${escapeHtml(questionDomain)}</span>${escapeHtml(currentQuestion)}`
@@ -339,6 +345,7 @@ function beginQuestionReading(question, physicalCards = null) {
     return;
   }
   renderRing();
+  drawButton.focus({ preventScroll: true });
 }
 
 function renderRing() {
@@ -400,7 +407,9 @@ function updateRing(force = false) {
   ring.style.transform = `translateY(${compact ? -42 : -138}px) rotateX(${CONFIG.tiltX}deg) rotateY(${rotation}deg)`;
 
   orbitMotion.move(rotation);
-  const nextFocus = getNearestSelectableIndex();
+  const nextFocus = getNearestSelectableIndex(stepAngle ?? rotation);
+  // A draw can take the destination card while the ring is still turning.
+  if (stepAngle !== null) stepAngle += shortestDelta(-nextFocus * step - stepAngle);
   if (force || nextFocus !== focusedIndex) {
     ringElements[focusedIndex]?.el.classList.remove("focused");
     if (!force) orbitMotion.tick();
@@ -435,6 +444,7 @@ function stopRingMotion() {
   cancelAnimationFrame(rafId);
   rafId = 0;
   previousFrameTime = 0;
+  stepAngle = null;
 }
 
 function requestRingFrame() {
@@ -453,7 +463,25 @@ function animate(now) {
   previousFrameTime = now;
   let moving = false;
   if (!isDragging && !gestureSelectingEl) {
-    if (Math.abs(velocity) > 0.02) {
+    if (reducedRingMotion.matches) {
+      rotation += shortestDelta(-getNearestSelectableIndex(stepAngle ?? rotation) * 360 / ringCards.length - rotation);
+      stepAngle = null;
+      velocity = 0;
+    } else if (stepAngle !== null) {
+      // A critically damped spring keeps both position and speed on a retarget.
+      const delta = stepAngle - rotation;
+      const damping = 0.28;
+      const decay = Math.exp(-damping * frames);
+      const correction = (velocity - damping * delta) * frames;
+      rotation = stepAngle - (delta - correction) * decay;
+      velocity = (velocity - damping * correction) * decay;
+      moving = Math.abs(stepAngle - rotation) + Math.abs(velocity) > 0.015;
+      if (!moving) {
+        rotation = stepAngle;
+        stepAngle = null;
+        velocity = 0;
+      }
+    } else if (Math.abs(velocity) > 0.02) {
       const decay = CONFIG.inertia ** frames;
       rotation += velocity * (1 - decay) / (1 - CONFIG.inertia);
       velocity *= decay;
@@ -471,30 +499,48 @@ function animate(now) {
   else previousFrameTime = 0;
 }
 
-function focusAdjacentCard(direction) {
-  if (!ringCards.length || !currentQuestion || !direction) return;
-  stopRingMotion();
+function turnToCard(index) {
   cancelHold();
   cancelGestureHold();
-  velocity = 0;
+  const from = stepAngle ?? rotation;
+  stepAngle = from + shortestDelta(-index * 360 / ringCards.length - from);
+  if (reducedRingMotion.matches) {
+    rotation = stepAngle;
+    velocity = 0;
+    stopRingMotion();
+  }
+  updateRing();
+  if (stepAngle !== null) requestRingFrame();
+}
+
+function focusAdjacentCard(direction) {
+  if (!ringCards.length || !currentQuestion || !direction) return;
   const count = ringCards.length;
   for (let offset = 1; offset <= count; offset++) {
     const next = (focusedIndex + Math.sign(direction) * offset + count) % count;
     if (ringElements[next].el.classList.contains("selected")) continue;
-    const from = ring.style.transform;
-    rotation += shortestDelta(-next * 360 / count - rotation);
-    updateRing();
-    orbitMotion.step(ring, from);
+    turnToCard(next);
     return;
   }
 }
 
+function tapCard(card) {
+  if (!card || card.classList.contains("selected") || selected.length >= activeSpread.positions.length) return;
+  const index = Number(card.dataset.index);
+  if (index === focusedIndex) chooseCard(index, card);
+  else turnToCard(index);
+}
+
 ringStage.addEventListener("pointerdown", event => {
   if (!event.isPrimary || event.button !== 0 || !currentQuestion || !ringCards.length) return;
-  orbitMotion.interrupt();
+  stopRingMotion();
+  updateRing();
   isDragging = true;
   dragMoved = false;
   dragStartX = lastX = event.clientX;
+  dragStartY = event.clientY;
+  pointerDownAt = performance.now();
+  pointerTap = false;
   velocity = 0;
   const card = event.target.closest(".tarot-card");
   if (card) beginHold(card, Number(card.dataset.index));
@@ -504,7 +550,7 @@ ringStage.addEventListener("pointerdown", event => {
 ringStage.addEventListener("pointermove", event => {
   if (!isDragging || !event.isPrimary) return;
   const delta = event.clientX - lastX;
-  if (!dragMoved && Math.abs(event.clientX - dragStartX) > 3) {
+  if (!dragMoved && Math.hypot(event.clientX - dragStartX, event.clientY - dragStartY) > 4) {
     dragMoved = true;
     cancelHold();
   }
@@ -518,12 +564,17 @@ function finishDrag(event) {
   if (!isDragging || !event.isPrimary) return;
   isDragging = false;
   cancelHold();
+  pointerTap = event.type === "pointerup" && !dragMoved && performance.now() - pointerDownAt <= 220;
   requestRingFrame();
 }
 
 ringStage.addEventListener("pointerup", finishDrag);
 ringStage.addEventListener("pointercancel", finishDrag);
 ringStage.addEventListener("lostpointercapture", finishDrag);
+ringStage.addEventListener("click", event => {
+  if (pointerTap || event.detail === 0) tapCard(event.target.closest(".tarot-card"));
+  pointerTap = false;
+});
 
 function beginHold(el, index) {
   if (!currentQuestion) {
@@ -572,7 +623,7 @@ function chooseCard(index, el) {
     if (activeSpread === SPREADS.daily) storeDailyCard(card, currentQuestion);
     const session = readingSession;
     drawMotion.afterLanding(() => {
-      if (session === readingSession) showReading();
+      if (session === readingSession) showReading({ fromSlots: true });
     });
   }
 }
@@ -835,15 +886,21 @@ async function loadCurrentReading() {
   }
 }
 
-async function showReading({ reveal = true } = {}) {
+async function showReading({ reveal = true, fromSlots = false } = {}) {
+  const origins = revealMotion.slotOrigins(slots, fromSlots);
   orbitMotion.stop();
   stopGestureMode();
+  selectScreen.inert = true;
+  readingScreen.inert = false;
   selectScreen.classList.remove("active");
   readingScreen.classList.add("active");
+  window.scrollTo(0, 0);
   readingScreen.scrollTop = 0;
   renderSelectedReadingCards();
-  if (reveal) revealMotion.begin(readingScreen);
-  await loadCurrentReading();
+  const reading = loadCurrentReading();
+  if (reveal) revealMotion.begin(readingScreen, origins);
+  readingScreen.querySelector("h1").focus({ preventScroll: true });
+  await reading;
 }
 
 function resetReading() {
@@ -864,6 +921,8 @@ function resetReading() {
   rotation = 0;
   velocity = 0;
   cancelGestureHold();
+  selectScreen.inert = false;
+  readingScreen.inert = true;
   selectScreen.classList.add("active");
   readingScreen.classList.remove("active");
   questionInput.value = "";
@@ -881,6 +940,8 @@ function resetReading() {
   ringElements = [];
   ringCards = [];
   focusedIndex = 0;
+  window.scrollTo(0, 0);
+  spreadSelect.focus({ preventScroll: true });
 }
 
 async function toggleFullscreen() {
@@ -974,6 +1035,10 @@ function handleGestureSelect(now) {
     return;
   }
   if (now < gestureCooldownUntil || selected.length >= activeSpread.positions.length) return;
+  if (stepAngle !== null) {
+    stopRingMotion();
+    updateRing();
+  }
   const el = getFocusedCardEl();
   if (!el || el.classList.contains("selected")) return;
   if (gestureSelectingEl !== el) {
@@ -1017,6 +1082,7 @@ function onGestureResults(results) {
     const dx = palmX - gestureLastX;
     const dt = Math.max(now - gestureLastAt, 16);
     if (Math.abs(dx) > 0.004 && !closedPose) {
+      stepAngle = null;
       const delta = -dx * CONFIG.gestureSensitivity;
       rotation += delta;
       velocity = (delta * 16) / dt;

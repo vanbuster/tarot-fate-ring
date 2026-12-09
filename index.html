@@ -75,7 +75,7 @@
         <circle class="flow-star" cx="910" cy="334" r="2.8" />
       </svg>
 
-      <section class="ring-stage locked" id="ringStage" aria-label="3D塔罗牌环，拖拽旋转，长按聚焦卡牌选牌">
+      <section class="ring-stage locked" id="ringStage" aria-label="塔罗牌环。轻点侧牌居中，轻点或长按中央牌抽取，拖动旋转。">
         <div class="ring" id="ring"></div>
       </section>
 
@@ -97,11 +97,11 @@
       <section class="slots" id="slots" aria-label="牌阵位置"></section>
     </section>
 
-    <section class="screen reading-screen" id="readingScreen">
+    <section class="screen reading-screen" id="readingScreen" inert>
       <header class="reading-header">
         <div>
           <p class="title-kicker">DESTINY READING</p>
-          <h1>过去，现在，未来的命运回声</h1>
+          <h1 tabindex="-1">过去，现在，未来的命运回声</h1>
         </div>
         <div class="toolbar">
           <button class="icon-btn" id="readingFullscreenBtn" type="button" aria-label="切换全屏" title="切换全屏">⛶</button>

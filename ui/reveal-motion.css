@@ -16,6 +16,28 @@
 .reading-screen.is-revealing .reading-card {
   animation: reveal-print 650ms calc(120ms + var(--reveal-order) * 110ms) cubic-bezier(.18,.78,.22,1) backwards;
 }
+.reading-screen.is-revealing.from-slots .reading-card {
+  animation: reveal-scrim 340ms calc(90ms + var(--reveal-order) * 36ms) ease-out backwards;
+}
+.screen .print-in-transit, .select-screen.cover-exact .slot-thumb.print-in-transit { opacity: 0; }
+.reading-screen.is-revealing.from-slots .reading-header :is(h1,.title-kicker) { animation-delay: 180ms; }
+.art-return.slot-thumb { border-radius: 6px; overflow: hidden; box-shadow: 0 6px 16px #362c4633; }
+.art-return.slot-thumb img { object-fit: cover; }
+.screen[inert] { pointer-events: none; }
+.app.cover-exact { background-color: #f4efe7; }
+@media (max-width: 860px) {
+  /* Only the active screen contributes to the phone's scroll height during a dissolve. */
+  .app > .screen:not(.active) { position: absolute; inset: 0; height: 100dvh; overflow: hidden; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .question-started :is(.draw-controls, .question-summary) {
+    animation: controls-arrive 300ms cubic-bezier(.2,.78,.24,1) backwards;
+  }
+  @keyframes controls-arrive {
+    from { opacity: 0; translate: 0 9px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
 .art-preview { overflow: hidden; border-radius: 6px; }
 .reading-screen.is-revealing .art-preview::after {
   content: "";
@@ -88,7 +110,7 @@
 @keyframes reveal-scrim { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .reading-screen, .reading-screen.is-revealing { transition: none; }
+  .screen, .reading-screen.is-revealing, .select-screen.cover-exact .question-panel { transition: none; }
   .reading-screen.is-revealing *, .reading-screen.is-revealing *::after,
   .reading-dialog.art-open *, .reading-dialog.art-open::backdrop { animation: none; transition: none; }
 }

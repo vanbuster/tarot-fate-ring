@@ -3,17 +3,62 @@ const revealMotion = (() => {
   let stage = null;
   let settleTimer = 0;
   let gallery = null;
-  let returningPrint = null;
+  const transfers = new Set();
+
+  function clearTransfers() { transfers.forEach(finish => finish()); }
+
+  // Both the slot handoff and the gallery return move a real print in viewport space.
+  function carry(print, from, to, duration, delay = 0, concealed = []) {
+    print.classList.add("art-return");
+    print.setAttribute("aria-hidden", "true");
+    Object.assign(print.style, {
+      left: from.left + "px", top: from.top + "px",
+      width: from.width + "px", height: from.height + "px"
+    });
+    document.body.appendChild(print);
+    concealed.forEach(el => el.classList.add("print-in-transit"));
+    const pose = `translate(${to.left - from.left}px,${to.top - from.top}px) scale(${to.width / from.width},${to.height / from.height})`;
+    const flight = print.animate([{ transform: "none" }, { transform: pose }],
+      { duration, delay, easing: "cubic-bezier(.24,.72,.2,1)", fill: "both" });
+    function finish() {
+      transfers.delete(finish);
+      flight.onfinish = flight.oncancel = null;
+      flight.cancel();
+      print.remove();
+      concealed.forEach(el => el.classList.remove("print-in-transit"));
+    }
+    transfers.add(finish);
+    flight.onfinish = flight.oncancel = finish;
+  }
+
+  function slotOrigins(slots, reveal) {
+    if (!reveal || reduced.matches || document.hidden || !slots.animate) return [];
+    return Array.from(slots.querySelectorAll(".slot-thumb img"), img => ({
+      thumb: img.parentElement, from: img.getBoundingClientRect()
+    }));
+  }
 
   function settle() {
+    clearTransfers();
     clearTimeout(settleTimer);
-    stage?.classList.remove("is-revealing");
+    stage?.classList.remove("is-revealing", "from-slots");
     stage = null;
   }
-  function begin(screen) {
+  function begin(screen, origins) {
     settle();
     if (reduced.matches || document.hidden) return;
     stage = screen;
+    const previews = screen.querySelectorAll(".art-preview");
+    // Measure before applying the result styles, which also animate the labels.
+    origins.forEach(({ thumb, from }, index) => {
+      const target = previews[index];
+      if (!target) return;
+      const to = target.querySelector("img").getBoundingClientRect();
+      if (!from.width || !to.width || from.bottom <= 0 || from.top >= innerHeight ||
+          to.bottom <= 0 || to.top >= innerHeight) return;
+      screen.classList.add("from-slots");
+      carry(thumb.cloneNode(true), from, to, 460, index * 36, [thumb, target]);
+    });
     stage.classList.add("is-revealing");
     settleTimer = setTimeout(settle, 1200);
   }
@@ -34,8 +79,7 @@ const revealMotion = (() => {
   }
 
   function openArt(dialog, origin) {
-    returningPrint?.remove();
-    returningPrint = null;
+    clearTransfers();
     const item = { dialog, origin, film: dialog.querySelector(".art-film"), animation: null };
     gallery = item;
     dialog.classList.add("art-open");
@@ -66,22 +110,7 @@ const revealMotion = (() => {
     if (!print) return;
     const to = item.origin.querySelector("img").getBoundingClientRect();
     if (!to.width || !to.height) return;
-    print.classList.add("art-return");
-    print.setAttribute("aria-hidden", "true");
-    Object.assign(print.style, {
-      left: from.left + "px", top: from.top + "px",
-      width: from.width + "px", height: from.height + "px"
-    });
-    document.body.appendChild(print);
-    returningPrint = print;
-    const dx = to.left - from.left, dy = to.top - from.top;
-    const flight = print.animate([{ transform: "none" }, {
-      transform: `translate(${dx}px, ${dy}px) scale(${to.width/from.width}, ${to.height/from.height})`
-    }], { duration: 180, easing: "cubic-bezier(.3,.16,.28,1)", fill: "both" });
-    flight.onfinish = flight.oncancel = () => {
-      print.remove();
-      if (returningPrint === print) returningPrint = null;
-    };
+    carry(print, from, to, 180, 0, [item.origin]);
   }
 
   function clearArt(dialog) {
@@ -96,8 +125,6 @@ const revealMotion = (() => {
 
   function finishMotion() {
     settle();
-    returningPrint?.remove();
-    returningPrint = null;
     if (!gallery) return;
     gallery.animation?.cancel();
     gallery.animation = null;
@@ -106,5 +133,8 @@ const revealMotion = (() => {
   reduced.addEventListener("change", event => { if (event.matches) finishMotion(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) finishMotion(); });
   window.addEventListener("resize", finishMotion);
-  return { begin, settle, openArt, closeArt, clearArt };
+  document.addEventListener("scroll", event => {
+    if (event.target === document || event.target.id === "readingScreen") clearTransfers();
+  }, { capture: true, passive: true });
+  return { begin, settle, slotOrigins, openArt, closeArt, clearArt };
 })();

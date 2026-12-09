@@ -40,15 +40,17 @@ const readingAI = (() => {
       document.getElementById("aiOffline").hidden = connected === "offline";
       document.getElementById("aiServer").hidden = staticEdition || connected === "server";
       submit.textContent = readingScreen.classList.contains("active") ? "启用并解读这组牌" : "启用个人 AI";
-      dialog.showModal();
+      keyInput.value = "";
+      openToolDialog(dialog);
     });
   }
-  document.getElementById("aiDismiss").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => { keyInput.value = ""; });
+  document.getElementById("aiDismiss").addEventListener("click", () => closeToolDialog(dialog));
+  dialog.addEventListener("cancel", event => { event.preventDefault(); closeToolDialog(dialog); });
+  dialog.addEventListener("close", () => { if (!dialog.open) keyInput.value = ""; });
   function apply(value, offline) {
     setConnection(value, offline);
     keyInput.value = "";
-    dialog.close();
+    closeToolDialog(dialog);
     if (readingScreen.classList.contains("active") && selected.length) {
       readingSession++;
       if (aiBusy) readingHistory.pop(); // Drop the in-flight follow-up from the previous connection.

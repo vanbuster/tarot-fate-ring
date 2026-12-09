@@ -27,7 +27,6 @@
 }
 .draw-controls button:focus-visible { outline: 2px solid #735055; outline-offset: 2px; }
 @media (max-width: 680px) {
-  .app.cover-exact > .screen:not(.active) { display: none; }
   .select-screen.cover-exact.active { min-height: max(680px, 100svh); }
   .select-screen.cover-exact .topbar { inset: 12px 14px auto; display: flex; }
   .select-screen.cover-exact .topbar .toolbar { top: 0; }
@@ -86,4 +85,42 @@
 }
 .select-screen.cover-exact .toolbar #fullscreenBtn {
   color: #674e51; background: rgba(251,247,241,.9); border: 1px solid rgba(163,137,132,.48);
+}
+
+/* The print and the 3D ring have their own physical motion. */
+:is(.app, .reading-dialog) button:focus-visible {
+  outline: 2px solid #78522d;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff0cd;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.app, .reading-dialog) button:not(.tarot-card, .art-preview) {
+    transition: transform 170ms cubic-bezier(.2,.75,.25,1), border-color 160ms;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :is(.app, .reading-dialog) button:not(.tarot-card, .art-preview, :disabled):hover {
+      transform: translateY(-2px);
+    }
+  }
+  :is(.app, .reading-dialog) button:not(.tarot-card, .art-preview, :disabled):active {
+    transform: translateY(1px) scale(.96);
+    transition-duration: 0s;
+  }
+  #drawFocused { position: relative; overflow: hidden; }
+  #drawFocused::after {
+    content: "";
+    position: absolute;
+    inset: -40% -12%;
+    pointer-events: none;
+    background: linear-gradient(108deg, transparent 36%, #fff5d771 48%, #fffdf2a6 50%, transparent 61%);
+    transform: translateX(100%);
+    transition: transform 360ms cubic-bezier(.18,.7,.27,1);
+  }
+  #drawFocused:active::after { transform: translateX(-100%); transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.app .screen, .reading-dialog) button:not(.tarot-card, .art-preview):is(:hover, :active) {
+    transform: none;
+    transition: none;
+  }
 }

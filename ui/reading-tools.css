@@ -15,6 +15,32 @@
   box-shadow:0 24px 72px #36262940; overflow:auto;
 }
 .reading-dialog::backdrop { background:rgba(49,34,42,.58); }
+/* Keep native focus restoration and let the sheet finish its exit in the top
+   layer. The gallery handles its own thumbnail-to-print geometry. */
+@media (prefers-reduced-motion: no-preference) {
+  .reading-dialog:not(:has(.art-plate)) {
+    opacity: 0;
+    transform: translateY(16px) scale(.975);
+    transition: opacity 170ms ease, transform 170ms ease,
+      display 170ms allow-discrete, overlay 170ms allow-discrete;
+  }
+  .reading-dialog[open]:not(:has(.art-plate)) {
+    opacity: 1;
+    transform: none;
+    transition-duration: 260ms;
+    transition-timing-function: cubic-bezier(.18,.8,.2,1);
+  }
+  .reading-dialog:not(:has(.art-plate))::backdrop {
+    opacity: 0;
+    transition: opacity 170ms ease, display 170ms allow-discrete, overlay 170ms allow-discrete;
+  }
+  .reading-dialog[open]:not(:has(.art-plate))::backdrop { opacity: 1; }
+  .reading-dialog[open].sheet-closing::backdrop { opacity: 0; }
+  @starting-style {
+    .reading-dialog[open]:not(:has(.art-plate)) { opacity: 0; transform: translateY(16px) scale(.975); }
+    .reading-dialog[open]:not(:has(.art-plate))::backdrop { opacity: 0; }
+  }
+}
 .reading-dialog header { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
 .reading-dialog h2 { font:500 1.65rem Georgia,"Songti SC",serif; margin:.1rem 0; }
 .reading-dialog button, .reading-dialog select, .reading-dialog textarea {
