@@ -1,0 +1,99 @@
+.draw-controls {
+  display: none;
+  position: absolute;
+  top: 70%;
+  left: 50%;
+  z-index: 34;
+  transform: translateX(-50%);
+  align-items: center;
+  gap: 6px;
+}
+.question-started .draw-controls { display: flex; }
+.draw-controls button {
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 42px;
+  padding: 6px 14px;
+  border: 1px solid #c9b4ad;
+  border-radius: 24px;
+  background: rgba(255, 250, 244, 0.94);
+  color: #61484a;
+  box-shadow: 0 4px 14px rgba(113, 80, 80, 0.12);
+  font: inherit;
+  white-space: nowrap;
+}
+.draw-controls #drawFocused {
+  background: linear-gradient(135deg, #ecd2c9, #d9b1a6);
+}
+.draw-controls button:focus-visible { outline: 2px solid #735055; outline-offset: 2px; }
+@media (max-width: 680px) {
+  .app.cover-exact > .screen:not(.active) { display: none; }
+  .select-screen.cover-exact.active { min-height: max(680px, 100svh); }
+  .select-screen.cover-exact .topbar { inset: 12px 14px auto; display: flex; }
+  .select-screen.cover-exact .topbar .toolbar { top: 0; }
+  .select-screen.cover-exact .topbar h1 { display: none; }
+  .select-screen.cover-exact .question-panel {
+    top: 14%; left: 4%; width: 92%; padding: 12px; gap: 8px;
+    grid-template-columns: minmax(0, 1fr); border-radius: 16px;
+  }
+  .select-screen.cover-exact .question-panel .primary-btn { min-height: 42px; }
+  .select-screen.cover-exact .question-summary { left: 5%; top: 16%; width: 90%; }
+  .select-screen.cover-exact .slots {
+    left: 3%; width: 94%; bottom: 5%; gap: 5px;
+    grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  }
+  .select-screen.cover-exact .slot {
+    grid-template-columns: minmax(0,1fr); justify-items: center; align-content: start;
+    min-height: 94px; gap: 3px; padding: 8px 4px; text-align: center;
+  }
+  .select-screen.cover-exact .slot-thumb { width: 26px; height: 35px; }
+  .select-screen.cover-exact .slot-role { font-size: 14px; }
+  .select-screen.cover-exact .slot-name { font-size: 11px; }
+  .select-screen.cover-exact .ring-stage { left: 3%; width: 94%; }
+  .draw-controls { top: 64%; }
+  .reading-screen { padding: 24px 14px; }
+  .reading-header { display: flex; align-items: flex-start; }
+  .reading-screen h1 { font-size: clamp(26px, 7vw, 38px); }
+}
+/* The desktop cover has its original three-card title painted into the artwork. */
+@media (min-width: 681px) {
+  .select-screen.cover-exact:is([data-spread="daily"],[data-spread="choice"]) .topbar::before {
+    content: ""; position: absolute; left: -4vw; top: -6vh; width: min(65vw, 1200px);
+    height: 18vh; z-index: -1; background: linear-gradient(100deg,#f4f0e9 81%,transparent);
+  }
+  .select-screen.cover-exact:is([data-spread="daily"],[data-spread="choice"]) .topbar :is(h1,.title-kicker) {
+    opacity: 1; color: #433535; text-shadow: none;
+  }
+  .select-screen.cover-exact:is([data-spread="daily"],[data-spread="choice"]) .topbar h1 {
+    font: 500 clamp(27px,3.6vw,68px)/1.2 Georgia,"Songti SC","STSong",serif;
+  }
+}
+@media (max-width: 680px) {
+  .select-screen.cover-exact .topbar .title-kicker {
+    display: block; opacity: 1; color: #574547; font-size: 11px; margin: 0;
+  }
+  .select-screen.cover-exact .topbar h1 {
+    display: block; opacity: 1; color: #514043; text-shadow: none; font-size: clamp(20px,4.9vw,30px);
+    line-height: 1.3; max-width: 58vw; margin-top: 5px;
+  }
+}
+@media (min-width: 861px) and (max-aspect-ratio: 17/10) {
+  .select-screen.cover-exact[data-spread="timeline"] { background-position: left center; }
+}
+@media (max-width: 860px) {
+  .select-screen.cover-exact::before {
+    content: ""; position: absolute; inset: 0 0 auto; height: 16%; z-index: 25;
+    pointer-events: none; background: linear-gradient(#f4f0e9 75%,rgba(244,240,233,0));
+  }
+  .select-screen.cover-exact .topbar .title-kicker {
+    display: block; opacity: 1; color: #574547; font-size: 11px; margin: 0;
+  }
+  .select-screen.cover-exact .topbar h1 {
+    display: block; opacity: 1; color: #514043; text-shadow: none;
+    font: 500 clamp(19px,4.7vw,31px)/1.28 Georgia,"Songti SC","STSong",serif;
+    max-width: 57vw; margin: 5px 0 0;
+  }
+}
+.select-screen.cover-exact .toolbar #fullscreenBtn {
+  color: #674e51; background: rgba(251,247,241,.9); border: 1px solid rgba(163,137,132,.48);
+}
