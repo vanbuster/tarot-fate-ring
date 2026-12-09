@@ -323,14 +323,6 @@ h1 {
   line-height: 1.45;
 }
 
-.card-back .card-fallback::before {
-  content: "";
-  position: absolute;
-  inset: 13px;
-  border: 1px solid rgba(212, 175, 55, 0.36);
-  border-radius: 7px;
-}
-
 .card-front {
   transform: rotateY(180deg);
 }

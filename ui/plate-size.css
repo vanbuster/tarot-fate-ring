@@ -1,0 +1,23 @@
+/* Keep the source scan uncropped. The original viewer used 62dvh. */
+.reading-dialog.art-open {
+  width: min(696px, calc(100vw - 12px));
+  max-height: calc(100dvh - 16px);
+  overscroll-behavior: contain;
+}
+.art-open .art-film {
+  width: min(100%, calc(74.4dvh * var(--plate-aspect)));
+}
+.art-open > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: linear-gradient(125deg, #fffaf2, #f6eadf);
+}
+@media (max-width: 600px) {
+  .reading-dialog.art-open {
+    width: calc(100vw - 8px);
+    max-width: calc(100vw - 8px);
+    padding: 12px max(7px, env(safe-area-inset-right)) 12px max(7px, env(safe-area-inset-left));
+  }
+  .art-open figcaption { padding-inline: 7px; }
+}

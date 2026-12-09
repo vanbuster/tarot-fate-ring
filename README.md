@@ -13,3 +13,7 @@
 [原项目](https://github.com/harper1145201646-pixel/Fate-Ring) · [牌面来源](./back/ATTRIBUTION.md)
 
 抽牌时，拖动速度决定星轨的长度和方向。长按聚光后，牌沿弧线翻开并飞到对应牌位；结果依次揭幕，点击缩略图可展开高清原画。可选音效由浏览器本地合成。系统开启「减少动态效果」时直接显示结果。
+
+牌环和抽牌动效共用一张靛金矢量牌背，可查看可编辑的图稿及其中开放素材的作者与许可。[新版牌背 SVG](./assets/web/backs/celestial.svg) · [素材署名](./assets/web/backs/ATTRIBUTION.md)
+
+如果想研究传统塔罗牌背，Woodcut Tarot 提供了 CC0 的马赛塔罗牌组，其中包括 Jean Noblet 风格的星格牌背。[星格牌背源文件](https://github.com/SONDLecT/woodcut-tarot/blob/e017dd5c8eb6991b53325f69c53acd9568d63201/cards/back.svg) · [项目许可](https://github.com/SONDLecT/woodcut-tarot/blob/e017dd5c8eb6991b53325f69c53acd9568d63201/LICENSE)

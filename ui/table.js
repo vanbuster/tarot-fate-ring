@@ -354,9 +354,7 @@ function renderRing() {
     el.dataset.index = String(index);
     el.setAttribute("aria-label", `${card.cn} ${card.en}`);
     el.innerHTML = `
-      <span class="tarot-face card-back">
-        <span class="card-fallback">THE<br>FATE<br>RING</span>
-      </span>
+      <span class="tarot-face card-back" aria-hidden="true"></span>
       <span class="tarot-face card-front">
         <span class="card-fallback">${card.cn}<br>${card.en}</span>
       </span>
