@@ -6,10 +6,10 @@
   <title>THE FATE RING | 塔罗牌3D命运之轮</title>
   <link rel="stylesheet" href="./ui/table.c69c59757a418596.css">
   <link rel="stylesheet" href="./ui/table-controls.7d197daf3b94d125.css">
-  <link rel="stylesheet" href="./ui/spreads.add2e0671c960d24.css">
+  <link rel="stylesheet" href="./ui/spreads.d8766f002b9d9965.css">
   <link rel="stylesheet" href="./ui/ring-light.6642e7eafc1a84ff.css">
   <link rel="stylesheet" href="./ui/draw-motion.c22e32450390401d.css">
-  <link rel="stylesheet" href="./ui/reading-tools.d3b3af881b009d66.css">
+  <link rel="stylesheet" href="./ui/reading-tools.3d8f67b4546ebcb2.css">
   <link rel="stylesheet" href="./ui/reveal-motion.4505b2e4ac4782f6.css">
   <link rel="stylesheet" href="./ui/plate-size.4a7c2478eee965c2.css">
   <link rel="stylesheet" href="./ui/reading-ai.05f3402343b36e1f.css">
@@ -44,11 +44,11 @@
         <div class="question-field">
           <label for="questionInput" id="questionLabel">你的问题</label>
           <div class="choice-inputs" id="choiceInputs" hidden>
-            <label>道路一<input type="text" maxlength="64" id="optionOne" placeholder="例如：留在现在的团队"></label>
-            <label>道路二<input type="text" maxlength="64" id="optionTwo" placeholder="例如：加入新项目"></label>
+            <label>道路一<input type="text" maxlength="64" id="optionOne" aria-describedby="questionHint" placeholder="例如：留在现在的团队"></label>
+            <label>道路二<input type="text" maxlength="64" id="optionTwo" aria-describedby="questionHint" placeholder="例如：加入新项目"></label>
           </div>
-          <textarea class="question-input" id="questionInput" maxlength="160" autocomplete="off" spellcheck="false" placeholder="例如：最近三个月的事业运怎么样"></textarea>
-          <div class="question-hint" id="questionHint">请先写下你想询问的主题，命运之轮才会开始回应。</div>
+          <textarea class="question-input" id="questionInput" aria-describedby="questionHint" maxlength="160" autocomplete="off" spellcheck="false" placeholder="例如：最近三个月的事业运怎么样"></textarea>
+          <div class="question-hint" id="questionHint" role="status">请先写下你想询问的主题，命运之轮才会开始回应。</div>
         </div>
         <button class="primary-btn" id="startReadingBtn" type="submit" disabled>开始占卜</button>
         <div class="reading-tools-links">
@@ -67,7 +67,7 @@
       <section class="question-summary" id="questionSummary" aria-label="本次问题">
         <span class="question-label" id="tableQuestionDomain"></span>
         <span id="tableQuestionText" aria-live="polite"></span>
-        <button id="editCurrentQuestion" type="button" aria-haspopup="dialog" aria-controls="questionEditor">修改问题</button>
+        <button id="editCurrentQuestion" type="button" aria-haspopup="dialog" aria-controls="questionEditor">问题与牌阵</button>
       </section>
 
       <svg class="fate-flow" viewBox="0 0 1000 520" preserveAspectRatio="none" aria-hidden="true">
@@ -153,7 +153,7 @@
     <p id="fullscreenStatus" role="status"></p>
   </main>
   <dialog class="reading-dialog" id="questionEditor" aria-labelledby="editQuestionTitle">
-    <header><h2 id="editQuestionTitle">修改本次问题</h2><button type="button" id="cancelQuestionEdit">取消</button></header>
+    <header><h2 id="editQuestionTitle">问题与牌阵</h2><button type="button" id="cancelQuestionEdit">取消</button></header>
     <form id="editQuestionForm" autocomplete="off">
       <label id="editSingleField" for="editQuestionText">你的问题
         <textarea id="editQuestionText" maxlength="160" rows="4" spellcheck="false"></textarea>
@@ -165,6 +165,11 @@
       <p id="questionEditStatus" role="status"></p>
       <button id="saveQuestionEdit" class="tool-primary" type="submit">保存问题</button>
     </form>
+    <details id="changeSpreadDetails">
+      <summary>更换牌阵</summary>
+      <p id="changeSpreadNote"></p>
+      <button type="button" id="returnToSpreads" aria-describedby="changeSpreadNote">返回选择牌阵</button>
+    </details>
   </dialog>
 
   <dialog class="reading-dialog" id="readingToolsDialog" aria-labelledby="readingToolsTitle">
@@ -194,8 +199,8 @@
   <script src="./ui/reveal-motion.5504de1d30fe03be.js"></script>
   <script src="./ui/deck-dial.40874ad10b56debc.js"></script>
   <script src="./ui/card-art.f34843864220eacd.js"></script>
-  <script src="./ui/table.32a6515018da00a2.js"></script>
+  <script src="./ui/table.9b90e164edc56870.js"></script>
   <script src="./ui/table-controls.3c1577af4d8c0f15.js"></script>
-  <script src="./ui/reading-tools.687f0dbf39997f69.js"></script>
+  <script src="./ui/reading-tools.9045dae70f7ec020.js"></script>
 </body>
 </html>
