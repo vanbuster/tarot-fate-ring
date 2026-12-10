@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#211d25">
+  <title>最后一张牌 · 命运之环动效对照</title>
+  <style>
+    :root { color-scheme: dark; --ink:#f4eadc; --muted:#c7bac2; --rule:#574c56; --gold:#dfc29b; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:radial-gradient(ellipse at 4% 0%,#392c38,transparent 55%),#211d25; font:16px/1.6 system-ui,sans-serif; }
+    main { max-width:1600px; margin:auto; padding:clamp(16px,4vw,68px); }
+    header { display:flex; align-items:end; justify-content:space-between; gap:16px; padding-bottom:20px; border-bottom:1px solid var(--rule); }
+    h1 { margin:0; font:500 clamp(32px,4vw,64px)/1.13 Georgia,"Songti SC","Noto Serif CJK SC",serif; }
+    a { color:var(--gold); text-underline-offset:.3em; }
+    header a { display:inline-flex; align-items:center; min-height:44px; white-space:nowrap; }
+    .studio { display:grid; grid-template-columns:minmax(0,1fr) minmax(200px,24%); gap:clamp(20px,3.6vw,56px); padding-top:26px; }
+    figure { margin:0; min-width:0; }
+    video { display:block; width:100%; aspect-ratio:8/5; max-height:76svh; object-fit:contain; background:#171419; border:1px solid var(--rule); border-radius:5px; }
+    figcaption { color:var(--muted); font-size:14px; margin-top:8px; }
+    fieldset { border:0; margin:0; padding:0; min-width:0; }
+    legend { color:var(--muted); margin-bottom:12px; font-size:14px; }
+    .editions { display:grid; gap:6px; }
+    label { position:relative; display:block; cursor:pointer; }
+    label input { position:absolute; opacity:0; }
+    label span { display:flex; align-items:center; gap:12px; min-height:48px; padding:8px 16px; border:1px solid var(--rule); border-radius:4px; }
+    label span::before { content:""; width:8px; height:8px; border:1px solid #a999a2; transform:rotate(45deg); }
+    label input:checked + span { border-color:var(--gold); background:#3b3037; color:#ffdfad; }
+    label input:checked + span::before { background:var(--gold); border-color:var(--gold); }
+    :focus-visible, label input:focus-visible + span { outline:2px solid #ffe1ba; outline-offset:3px; }
+    #note { color:var(--muted); margin:16px 0; }
+    #try { display:inline-flex; align-items:center; min-height:44px; }
+    #try[hidden] { display:none; }
+    #error { color:#ffdbc8; }
+    details { margin-top:24px; border-top:1px solid var(--rule); }
+    summary { padding-block:14px; cursor:pointer; color:var(--gold); }
+    details video { width:min(100%,960px); height:auto; aspect-ratio:auto; }
+    @media(max-width:760px) {
+      main { padding:14px 14px 22px; }
+      header { padding-bottom:12px; }
+      .studio { display:flex; flex-direction:column; gap:12px; padding-top:12px; }
+      aside { display:contents; }
+      fieldset { order:-1; }
+      legend { font-size:13px; margin-bottom:6px; }
+      .editions { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+      label span { justify-content:center; min-height:44px; gap:0; padding:4px 1px; font-size:14px; }
+      label span::before { display:none; }
+      video { aspect-ratio:390/844; height:min(59svh,620px); }
+      #note { margin:0; }
+    }
+    @media(max-width:350px) { h1 { font-size:28px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header><h1>最后一张牌</h1><a href="../">返回牌桌</a></header>
+  <div class="studio">
+    <figure>
+      <video id="film" controls muted playsinline loop preload="metadata" aria-label="最后一张牌转场实录"></video>
+      <figcaption id="caption"></figcaption>
+      <p id="error" role="status" hidden>录像暂时无法载入，可以从体验入口打开这一版牌桌。</p>
+    </figure>
+    <aside>
+      <fieldset>
+        <legend>同一局牌，对照转场</legend>
+        <div class="editions">
+          <label><input type="radio" name="edition" value="orbit" checked><span>星轨落印</span></label>
+          <label><input type="radio" name="edition" value="iris"><span>月相之门</span></label>
+          <label><input type="radio" name="edition" value="folio"><span>折页显影</span></label>
+          <label><input type="radio" name="edition" value="baseline"><span>上一版</span></label>
+        </div>
+      </fieldset>
+      <p id="note" aria-live="polite"></p>
+      <a id="try" href="../?motion=orbit">体验星轨落印 →</a>
+    </aside>
+  </div>
+  <details>
+    <summary>看牌环后侧的遮挡对照</summary>
+    <video controls muted playsinline preload="none" src="media/ring.mp4" aria-label="同一方向转动牌环的修复前后实录"></video>
+  </details>
+</main>
+<script>
+  const films = {
+    orbit: ["星轨落印", "看牌怎样沿椭圆转出、显影，收进解读页的同一牌位。"],
+    iris: ["月相之门", "看月轮怎样从实牌向外打开，让解读页在牌面后出现。"],
+    folio: ["折页显影", "看牌怎样沿书脊翻开，带出纸页上的解读。"],
+    baseline: ["上一版", "上一版先将牌送入底部牌槽，再把它放大并送进解读。"]
+  };
+  const film = document.querySelector("#film");
+  const link = document.querySelector("#try");
+  const narrow = matchMedia("(max-width:760px)");
+  const reduced = matchMedia("(prefers-reduced-motion:reduce)");
+  let wantedTime = 0;
+  let resume = !reduced.matches;
+  function project(initial = false) {
+    const key = document.querySelector("[name=edition]:checked").value;
+    if (!initial && film.readyState >= 1) {
+      wantedTime = film.currentTime;
+      resume = !film.paused;
+    }
+    const device = narrow.matches ? "phone" : "desktop";
+    const base = "media/" + key + "-" + device;
+    const [name, description] = films[key];
+    document.querySelector("#note").textContent = description;
+    document.querySelector("#caption").textContent = (narrow.matches ? "手机实录" : "桌面实录") + " · 按确认抽牌的时刻对齐";
+    document.querySelector("#error").hidden = true;
+    link.hidden = key === "baseline";
+    link.href = key === "baseline" ? "../" : "../?motion=" + key;
+    link.textContent = "体验" + name + " →";
+    film.poster = base + ".jpg";
+    film.src = base + ".mp4";
+  }
+  film.addEventListener("loadedmetadata", () => {
+    film.currentTime = Math.min(wantedTime, film.duration || 0);
+    if (resume) film.play().catch(() => {});
+  });
+  film.addEventListener("error", () => { document.querySelector("#error").hidden = false; });
+  document.querySelector("fieldset").addEventListener("change", () => project());
+  narrow.addEventListener("change", () => project());
+  reduced.addEventListener("change", e => { if (e.matches) { resume = false; film.pause(); } });
+  project(true);
+</script>
+</body>
+</html>
